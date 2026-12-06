@@ -1,0 +1,107 @@
+@startuml uc_batiment
+title Cas d'utilisation - Bâtiment domotique
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Administrateur\n(Gestionnaire de parc immobilier)" as Admin
+actor "Opérateur de site\n(Responsable énergie)" as Op
+actor "Utilisateur final\n(Occupant)" as UF
+
+actor "API météo" as Meteo
+actor "API calendrier" as Cal
+actor "API des tarifs\nélectriques" as Tarifs
+actor "Capteur de présence" as Pres
+actor "Sonde de température" as Temp
+actor "Compteur électrique\nintelligent" as Compteur
+actor "Thermostat / Vanne\nthermostatique" as Thermo
+actor "Climatiseur / PAC" as Clim
+actor "Relais électrique /\nVariateur de lumière" as Relais
+actor "Canal de notification\n(Email / Push / Telegram)" as Canal
+
+rectangle "Plateforme de gestion domotique" {
+
+  package "Administration" {
+    usecase "Ajouter un type d'action ou un canal\nd'alerte (email, Telegram, Slack)" as UC_Canal
+    usecase "Gérer les organisations\net les utilisateurs" as UC_Org
+    usecase "Définir les types de capteurs\n(présence, température, kWh, luminosité)" as UC_TCap
+    usecase "Définir les types d'actionneurs\n(vanne, clim, contacteur, relais)" as UC_TAct
+    usecase "Brancher un module de protocole\n(KNX, BACnet, Zigbee, Modbus TCP)" as UC_Proto
+    usecase "Brancher les sources externes\n(tarifs, météo, calendrier)" as UC_Src
+  }
+
+  package "Configuration du bâtiment" {
+    usecase "Enregistrer les capteurs\net équipements (chauffage, clim, éclairage)" as UC_Enreg
+    usecase "Définir plages horaires\net priorités" as UC_Plages
+    usecase "Définir les seuils d'alerte\n(surconsommation, hors-gel)" as UC_Seuils
+    usecase "Définir les bâtiments,\nétages et pièces" as UC_Pieces
+    usecase "Créer une règle\nde gestion énergétique" as UC_Regle
+  }
+
+  package "Supervision et pilotage" {
+    usecase "Récupérer tarifs, météo\net calendrier" as UC_Ext
+    usecase "Réguler chauffage,\nclimatisation et éclairage" as UC_Reg
+    usecase "Collecter présence,\ntempérature et consommation" as UC_Coll
+    usecase "Envoyer les ordres\n(consignes, ON/OFF)" as UC_Ordres
+  }
+
+  package "Utilisation" {
+    usecase "Forcer manuellement\nchauffage / climatisation" as UC_Forcer
+    usecase "Consulter les mesures et\nl'historique de consommation" as UC_Hist
+    usecase "Définir le planning\nde présence" as UC_Planning
+    usecase "Définir le budget\nénergétique" as UC_Budget
+  }
+
+  package "Alertes" {
+    usecase "Déclencher et diffuser\nune alerte" as UC_Diff
+    usecase "Recevoir les alertes\nénergétiques" as UC_Rec
+    usecase "Acquitter une alerte" as UC_Acq
+  }
+}
+
+' Administrateur
+Admin --> UC_Canal
+Admin --> UC_Org
+Admin --> UC_TCap
+Admin --> UC_TAct
+Admin --> UC_Proto
+Admin --> UC_Src
+
+' Opérateur de site
+Op --> UC_Enreg
+Op --> UC_Plages
+Op --> UC_Seuils
+Op --> UC_Pieces
+Op --> UC_Regle
+Op --> UC_Hist
+Op --> UC_Rec
+Op --> UC_Acq
+
+' Utilisateur final
+UF --> UC_Forcer
+UF --> UC_Hist
+UF --> UC_Planning
+UF --> UC_Budget
+UF --> UC_Rec
+
+' Acteurs secondaires (capteurs -> cas, cas -> actionneurs / services)
+Pres --> UC_Coll
+Temp --> UC_Coll
+Compteur --> UC_Coll
+UC_Ordres --> Thermo
+UC_Ordres --> Clim
+UC_Ordres --> Relais
+UC_Ext --> Meteo
+UC_Ext --> Cal
+UC_Ext --> Tarifs
+UC_Diff --> Canal
+
+' Relations entre cas d'utilisation
+UC_Forcer ..> UC_Reg : <<extend>>
+UC_Ext ..> UC_Reg : <<extend>>
+UC_Reg ..> UC_Coll : <<include>>
+UC_Reg ..> UC_Ordres : <<include>>
+UC_Diff ..> UC_Coll : <<extend>>
+UC_Plages ..> UC_Regle : <<extend>>
+
+@enduml
