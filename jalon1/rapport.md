@@ -3,7 +3,6 @@
 **Projet de conception GL3 — Sujet 3 : plateforme générique de supervision et d'automatisation par capteurs**
  
 **Groupe :** Loua Klai, Zeinab Mansour, Wala Selmi, Yahya Dhahouathi
-**Responsable de la cohérence du modèle pour ce jalon :** _à compléter_
 **Domaine de référence :** irrigation d'une exploitation agricole
 **Second domaine :** bâtiment domotique (chauffage, climatisation, électricité), appliqué à un bâtiment universitaire
  
@@ -25,7 +24,6 @@
 ---
  
 ## 1. Objectif de l'étude
- 
 Cette étude analyse les solutions qui existent déjà pour deux domaines : le domaine de référence imposé (l'irrigation d'une exploitation agricole) et le second domaine choisi (le bâtiment domotique : chauffage, climatisation et électricité). Elle sert trois buts :
  
 - comprendre ce que les solutions actuelles savent faire et ce qu'elles ne font pas ;
@@ -131,7 +129,7 @@ Ce tableau donne le contenu du noyau générique : capteurs et actionneurs décr
  
 ## 7. Acteurs
  
-Huit acteurs sont retenus : trois humains et cinq systèmes ou équipements. Ce sont des rôles : une même personne peut en cumuler plusieurs.
+Neuf acteurs sont retenus : trois humains et six systèmes ou équipements. Ce sont des rôles : une même personne peut en cumuler plusieurs.
  
 | Acteur | Type | Objectif | Irrigation | Bâtiment domotique |
 |---|---|---|---|---|
@@ -142,11 +140,12 @@ Huit acteurs sont retenus : trois humains et cinq systèmes ou équipements. Ce 
 | Actionneur | Secondaire (matériel) | Exécuter les commandes reçues | Électrovanne, pompe | Thermostat, climatiseur, relais |
 | Source de données externe | Secondaire (système) | Fournir des données de contexte | Service météo | Tarifs de l'électricité, météo, calendrier |
 | Canal de notification | Secondaire (système) | Acheminer les alertes vers les destinataires | SMS, notification mobile | E-mail, notification mobile, Telegram |
+| Horloge | Secondaire (système) | Déclencher l'évaluation des règles au début d'une plage horaire | Début de la plage d'irrigation nocturne (22 h) | Début de la plage de chauffage (8 h) |
  
 Choix de modélisation :
  
 - Capteur et Actionneur sont des spécialisations d'Équipement.
-- L'horloge n'est pas un acteur : c'est une fonction interne du moteur de règles, qui intervient par la plage horaire de la règle.
+- L'Horloge est un acteur secondaire : sans elle, « Évaluer les règles et déclencher les actions » n'aurait aucun déclencheur quand une règle démarre à heure fixe, sans mesure nouvelle.
 - Le technicien de maintenance est fusionné avec l'Opérateur de site.
  
 ## 8. Besoins
@@ -187,11 +186,12 @@ Choix de modélisation :
  
 ### 9.1 Diagrammes
  
-Trois diagrammes sont fournis (sources PlantUML jointes) :
+Quatre fichiers de diagrammes sont fournis (sources PlantUML jointes) :
  
 - **Figure 1 — Cas d'utilisation de la plateforme générique (noyau)** : `uc_generique.puml`
 - **Figure 2 — Instanciation 1 : irrigation agricole** : `uc_irrigation.puml`
 - **Figure 3 — Instanciation 2 : bâtiment domotique** : `uc_batiment.puml`
+- **Figures 4 à 12 — Cas d'utilisation par sous-système** (8 sous-systèmes du noyau + points d'extension) : `uc_par_sous_systeme.puml`
  
 <!-- Insérer ici les images exportées depuis PlantUML -->
 ![Figure 1 — Cas d'utilisation génériques](uc_generique.png)
@@ -204,12 +204,16 @@ Les deux diagrammes de domaine reprennent les cas génériques avec les libellé
  
 | Relation | Signification |
 |---|---|
-| « Évaluer les règles et déclencher les actions » **«include»** « Collecter les mesures » | L'évaluation s'appuie toujours sur les mesures reçues. |
 | « Évaluer les règles et déclencher les actions » **«include»** « Envoyer un ordre à un actionneur » | Une règle vraie produit un ordre. |
 | « Récupérer les données externes » **«extend»** « Évaluer les règles… » | Seulement si une règle utilise une donnée externe (météo, tarif). |
-| « Déroger manuellement à une règle » **«extend»** « Évaluer les règles… » | Une dérogation active prend le pas sur les règles pour un actionneur. |
+| « Déroger manuellement à une règle » **«include»** « Envoyer un ordre à un actionneur » | La dérogation est un cas autonome lancé par l'utilisateur ; tant qu'elle est active, les ordres des règles visant cet actionneur sont écartés. |
 | « Définir plages horaires et priorités » **«extend»** « Créer une règle d'automatisation » | Une règle peut exister sans plage horaire ni priorité particulière. |
 | « Déclencher et diffuser une alerte » **«extend»** « Collecter les mesures » | Seulement si une mesure franchit un seuil. |
+| « Déclencher et diffuser une alerte » **«extend»** « Envoyer un ordre à un actionneur » | Seulement si l'actionneur ne répond pas. |
+
+Chaque cas de base d'un «extend» déclare son point d'extension (« donnée externe requise », « plage horaire et priorité », « seuil d'alerte franchi », « actionneur sans réponse »).
+
+« Évaluer les règles et déclencher les actions » n'inclut pas « Collecter les mesures » : l'arrivée d'une mesure **déclenche** l'évaluation, de même que l'Horloge au début d'une plage horaire. Une inclusion voudrait dire que chaque évaluation collecte une mesure, ce qui est faux pour une règle planifiée.
  
 ### 9.3 Cas d'utilisation et instanciations
  
@@ -234,7 +238,7 @@ Les deux diagrammes de domaine reprennent les cas génériques avec les libellé
 | Déroger manuellement à une règle | Utilisateur final | Forcer l'ouverture d'une vanne pour rincer une conduite ou faire un test | Forcer le chauffage ou la climatisation 2 h pour une réunion imprévue |
 | Collecter les mesures | Capteur | Humidité volumique du sol (32 %), tension matricielle | Température ambiante (18,5 °C), présence (0 ou 1) |
 | Récupérer les données externes | Source de données externe | Probabilité et volume de pluie prévus sur 24 h | Grille tarifaire courante (heures pleines), planning du bâtiment |
-| Évaluer les règles et déclencher les actions | — (déclenché par une mesure ou une plage horaire) | Évaluer les conditions d'arrosage selon les mesures et la météo | Évaluer le chauffage selon l'occupation et la température |
+| Évaluer les règles et déclencher les actions | Horloge (début d'une plage horaire) ; déclenché aussi par l'arrivée d'une mesure | Évaluer les conditions d'arrosage selon les mesures et la météo | Évaluer le chauffage selon l'occupation et la température |
 | Envoyer un ordre à un actionneur | Actionneur | Ouverture de l'électrovanne pendant 20 minutes | Consigne de la vanne thermostatique à 21 °C |
 | Déclencher et diffuser une alerte | Canal de notification | SMS au chef de culture : « risque de gel sur la parcelle 2 » | Notification ou e-mail au gestionnaire : « consommation anormale détectée » |
  

@@ -1,0 +1,94 @@
+@startuml paquetages
+title Diagramme de paquetages — Plateforme générique de supervision et d'automatisation
+skinparam packageStyle folder
+
+package "Noyau" {
+  package "Administration" as Administration {
+  }
+  package "Metamodele" as Metamodele {
+  }
+  package "Sites" as Sites {
+  }
+  package "Mesures" as Mesures {
+  }
+  package "Contexte" as Contexte {
+  }
+  package "Regles" as Regles {
+  }
+  package "Execution" as Execution {
+  }
+  package "Alertes" as Alertes {
+  }
+
+  ' Interfaces fournies par les sous-systèmes du noyau
+  () "IConfigurationReader" as ICR
+  () "IMesureReader" as IMR
+  () "IContexteReader" as ICtx
+  () "IAutorisation" as IAut
+
+  ' Points d'extension : définis par le noyau, réalisés par les extensions
+  () "IProtocole" as IProto
+  () "ISourceExterne" as ISrc
+  () "IAction" as IAct
+  () "ICanalAlerte" as ICan
+}
+
+package "Extensions" {
+  package "Protocoles" as ExtProto {
+  }
+  package "SourcesExternes" as ExtSrc {
+  }
+  package "ActionsEtCanaux" as ExtAct {
+  }
+}
+
+package "Configurations" {
+  package "Config_Irrigation" as CfgIrr {
+  }
+  package "Config_Batiment" as CfgBat {
+  }
+}
+
+' ===== Qui fournit quelle interface =====
+Metamodele -- ICR
+Mesures -- IMR
+Contexte -- ICtx
+Administration -- IAut
+
+' ===== Qui utilise quelle interface (dépendances du noyau, sans cycle) =====
+Administration ..> ICR
+Sites ..> ICR
+Mesures ..> ICR
+Contexte ..> ICR
+Regles ..> ICR
+Alertes ..> ICR
+
+Contexte ..> IMR
+Regles ..> ICtx
+Execution ..> ICtx
+Alertes ..> ICtx
+Execution ..> IAut
+
+' Dépendances directes (sans interface dédiée)
+Mesures ..> Sites
+Regles ..> Sites
+Execution ..> Regles
+Execution ..> Sites
+
+' ===== Points d'extension : le noyau utilise, l'extension réalise =====
+Mesures ..> IProto
+Execution ..> IProto
+Contexte ..> ISrc
+Execution ..> IAct
+Alertes ..> ICan
+
+ExtProto ..> IProto : <<réalise>>
+ExtSrc ..> ISrc : <<réalise>>
+ExtAct ..> IAct : <<réalise>>
+ExtAct ..> ICan : <<réalise>>
+
+' ===== Les configurations sont des données décrites avec le métamodèle =====
+CfgIrr ..> ICR
+CfgBat ..> ICR
+
+@enduml

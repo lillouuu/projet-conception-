@@ -1,0 +1,276 @@
+' =====================================================================
+' Cas d'utilisation par sous-système — Sujet 3 (plateforme générique)
+' 9 diagrammes : les 8 sous-systèmes du noyau (J2) + les extensions.
+' Mêmes noms et mêmes relations que uc_generique.puml.
+' Un cas d'utilisation d'un autre sous-système apparaît en gris,
+' dans le cadre de son propre sous-système, quand une relation y mène.
+' Chaque cas de base d'un «extend» déclare son point d'extension ;
+' la condition est écrite sur la relation.
+' =====================================================================
+
+' ---------------------------------------------------------------------
+@startuml uc_ss1_administration
+title Sous-système Administration
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Administrateur" as Admin
+
+rectangle "Administration" {
+  usecase "Gérer les organisations\net les utilisateurs" as UC_Org
+}
+
+Admin --> UC_Org
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss2_metamodele
+title Sous-système Metamodele
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Administrateur" as Admin
+
+rectangle "Metamodele" {
+  usecase "Définir un type de capteur" as UC_TCap
+  usecase "Définir un type d'actionneur" as UC_TAct
+}
+
+Admin --> UC_TCap
+Admin --> UC_TAct
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss3_sites
+title Sous-système Sites
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Opérateur\nde site" as Op
+
+rectangle "Sites" {
+  usecase "Définir la structure\nd'un site" as UC_Site
+  usecase "Enregistrer un équipement" as UC_Equip
+}
+
+Op --> UC_Site
+Op --> UC_Equip
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss4_mesures
+title Sous-système Mesures
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Capteur" as Cap
+actor "Opérateur\nde site" as Op
+actor "Utilisateur\nfinal" as UF
+
+rectangle "Mesures" {
+  usecase UC_Coll as "Collecter les mesures
+--
+<b>point d'extension</b>
+seuil d'alerte franchi"
+  usecase "Consulter les mesures\net l'historique" as UC_Cons
+}
+
+rectangle "Alertes" {
+  usecase "Déclencher et diffuser\nune alerte" as UC_Diff #EEEEEE
+}
+
+Cap --> UC_Coll
+Op --> UC_Cons
+UF --> UC_Cons
+
+UC_Diff ..> UC_Coll : <<extend>>\n[une mesure franchit\nun seuil d'alerte]
+
+note bottom of UC_Coll
+  Une mesure reçue déclenche
+  « Évaluer les règles et déclencher
+  les actions » (sous-système Execution) :
+  c'est un déclenchement, pas une inclusion.
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss5_contexte
+title Sous-système Contexte
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Utilisateur\nfinal" as UF
+actor "Source de données\nexterne" as Src
+
+rectangle "Contexte" {
+  usecase "Récupérer les données\nexternes" as UC_Ext
+  usecase "Définir un calendrier\nd'occupation" as UC_Cal
+  usecase "Définir un quota\nde consommation" as UC_Quota
+}
+
+rectangle "Execution" {
+  usecase "Évaluer les règles et\ndéclencher les actions" as UC_Decl #EEEEEE
+}
+
+UF --> UC_Cal
+UF --> UC_Quota
+UC_Ext --> Src
+
+UC_Ext ..> UC_Decl : <<extend>>\n[une règle utilise\nune donnée externe]
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss6_regles
+title Sous-système Regles
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Opérateur\nde site" as Op
+actor "Utilisateur\nfinal" as UF
+
+rectangle "Regles" {
+  usecase UC_Regle as "Créer une règle
+d'automatisation
+--
+<b>point d'extension</b>
+plage horaire et priorité"
+  usecase "Définir plages horaires\net priorités" as UC_Plages
+  usecase "Déroger manuellement\nà une règle" as UC_Derog
+}
+
+rectangle "Execution" {
+  usecase "Envoyer un ordre\nà un actionneur" as UC_Ordre #EEEEEE
+}
+
+Op --> UC_Regle
+UF --> UC_Derog
+
+UC_Plages ..> UC_Regle : <<extend>>\n[l'opérateur limite la règle\nà une plage ou fixe sa priorité]
+UC_Derog ..> UC_Ordre : <<include>>
+
+note bottom of UC_Derog
+  Cas autonome, lancé par l'utilisateur.
+  Tant que la dérogation est active, les
+  ordres des règles automatiques visant
+  cet actionneur sont écartés.
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss7_execution
+title Sous-système Execution
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Horloge" as Horl
+actor "Actionneur" as Act
+
+rectangle "Execution" {
+  usecase UC_Decl as "Évaluer les règles et
+déclencher les actions
+--
+<b>point d'extension</b>
+donnée externe requise"
+  usecase UC_Ordre as "Envoyer un ordre
+à un actionneur
+--
+<b>point d'extension</b>
+actionneur sans réponse"
+}
+
+rectangle "Contexte" {
+  usecase "Récupérer les données\nexternes" as UC_Ext #EEEEEE
+}
+rectangle "Regles" {
+  usecase "Déroger manuellement\nà une règle" as UC_Derog #EEEEEE
+}
+rectangle "Alertes" {
+  usecase "Déclencher et diffuser\nune alerte" as UC_Diff #EEEEEE
+}
+
+Horl --> UC_Decl
+UC_Ordre --> Act
+
+UC_Decl ..> UC_Ordre : <<include>>
+UC_Ext ..> UC_Decl : <<extend>>\n[une règle utilise\nune donnée externe]
+UC_Derog ..> UC_Ordre : <<include>>
+UC_Diff ..> UC_Ordre : <<extend>>\n[l'actionneur ne répond pas]
+
+note right of UC_Decl
+  Déclenché par l'arrivée d'une mesure
+  (« Collecter les mesures ») ou par
+  l'Horloge au début d'une plage horaire.
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss8_alertes
+title Sous-système Alertes
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Opérateur\nde site" as Op
+actor "Utilisateur\nfinal" as UF
+actor "Canal de\nnotification" as Canal
+
+rectangle "Alertes" {
+  usecase "Définir des seuils d'alerte" as UC_Seuils
+  usecase "Déclencher et diffuser\nune alerte" as UC_Diff
+  usecase "Acquitter une alerte" as UC_Acq
+  usecase "Recevoir les alertes" as UC_Rec
+}
+
+rectangle "Mesures" {
+  usecase "Collecter les mesures" as UC_Coll #EEEEEE
+}
+rectangle "Execution" {
+  usecase "Envoyer un ordre\nà un actionneur" as UC_Ordre #EEEEEE
+}
+
+Op --> UC_Seuils
+Op --> UC_Acq
+Op --> UC_Rec
+UF --> UC_Rec
+UC_Diff --> Canal
+
+UC_Diff ..> UC_Coll : <<extend>>\n[une mesure franchit\nun seuil d'alerte]
+UC_Diff ..> UC_Ordre : <<extend>>\n[l'actionneur ne répond pas]
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml uc_ss9_extensions
+title Points d'extension (modules branchés sur le noyau)
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Administrateur" as Admin
+
+rectangle "Extensions" {
+  usecase "Brancher un module\nde protocole" as UC_Proto
+  usecase "Brancher une source\nexterne" as UC_Src
+  usecase "Ajouter un type d'action\nou un canal d'alerte" as UC_Canal
+}
+
+Admin --> UC_Proto
+Admin --> UC_Src
+Admin --> UC_Canal
+
+note bottom of UC_Proto
+  Ex. : LoRaWAN, Modbus, KNX…
+end note
+note bottom of UC_Src
+  Ex. : météo, tarifs, calendrier
+end note
+note bottom of UC_Canal
+  Ex. : SMS, e-mail, Telegram…
+end note
+@enduml
