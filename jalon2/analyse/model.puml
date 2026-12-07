@@ -1,0 +1,339 @@
+' =====================================================================
+' Étape 4 — Modèle du domaine générique (figures 1 à 4)
+' Classe blanche = noyau ; grise <<config>> = configuration ;
+' jaune <<ext>> = modules d'extension.
+' =====================================================================
+
+' ---------------------------------------------------------------------
+@startuml fig1_organisations_sites_equipements_mesures
+title Figure 1 — Vue « organisations, sites, équipements et mesures »
+hide empty methods
+hide empty members
+skinparam class<<config>> {
+  BackgroundColor #EEEEEE
+}
+
+class Organisation {
+  nom
+  statut
+}
+class Utilisateur {
+  nom
+  email
+}
+class Affectation {
+  role
+}
+class Site {
+  nom
+  description
+}
+class NiveauSite <<config>>
+class Equipement {
+  identifiant
+  nom
+  statut
+  adresseProtocole
+}
+class Capteur
+class Actionneur
+class Mesure {
+  valeur
+  horodatage
+  qualite
+}
+class OrdreCommande {
+  parametres
+  horodatage
+  statut
+  origine
+}
+class TypeEquipement <<config>>
+class DefinitionGrandeur <<config>>
+class DefinitionCommande <<config>>
+
+Organisation "1" *-- "*" Site : possède
+Organisation "1" -- "*" Affectation
+Utilisateur "1" -- "*" Affectation
+Affectation "*" -- "0..1" Site : portée
+
+Site "0..1" o-- "*" Site : parent / enfants
+Site "*" --> "1" NiveauSite
+Site "1" o-- "*" Equipement : contient
+
+Equipement <|-- Capteur
+Equipement <|-- Actionneur
+Equipement "*" --> "1" TypeEquipement
+
+Capteur "1" -- "*" Mesure : produit
+Mesure "*" --> "1" DefinitionGrandeur
+Actionneur "1" -- "*" OrdreCommande : reçoit
+OrdreCommande "*" --> "1" DefinitionCommande
+
+TypeEquipement "1" -- "*" DefinitionGrandeur : mesure
+TypeEquipement "1" -- "*" DefinitionCommande : accepte
+
+note right of Affectation
+  role ∈ {ADMINISTRATEUR,
+  OPERATEUR_SITE, UTILISATEUR_FINAL}
+end note
+
+note right of Equipement
+  statut ∈ {EN_LIGNE, HORS_LIGNE}
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml fig2_regles_conditions_variables
+title Figure 2 — Vue « règles, conditions et variables »
+hide empty methods
+hide empty members
+skinparam class<<config>> {
+  BackgroundColor #EEEEEE
+}
+skinparam class<<ext>> {
+  BackgroundColor #FFF2CC
+}
+
+class Regle {
+  nom
+  active
+  priorite
+}
+class PlageHoraire {
+  jours
+  heureDebut
+  heureFin
+}
+abstract class Condition
+class ConditionComposee {
+  operateurLogique
+}
+class ConditionSimple {
+  operateur
+  seuil
+  dureeMaintien
+}
+abstract class Variable {
+  nom
+}
+class VariableExterne {
+  cle
+}
+class VariableUtilisateur
+class VariableMesure {
+  agregation
+}
+class SourceExterne <<ext>>
+class DefinitionGrandeur <<config>>
+class Site
+
+Regle "1" *-- "0..*" PlageHoraire
+Regle "1" *-- "1" Condition
+Regle "*" --> "1" Site : portée
+
+Condition <|-- ConditionComposee
+Condition <|-- ConditionSimple
+ConditionComposee o-- "1..*" Condition : sous-conditions
+ConditionSimple "*" --> "1" Variable
+
+Variable <|-- VariableExterne
+Variable <|-- VariableUtilisateur
+Variable <|-- VariableMesure
+VariableExterne "*" --> "1" SourceExterne
+VariableMesure "*" --> "1" DefinitionGrandeur
+VariableMesure "*" --> "1" Site : périmètre
+
+note right of ConditionComposee
+  operateurLogique ∈ {ET, OU, NON}
+  NON : une sous-condition
+  ET, OU : au moins deux
+end note
+
+note bottom of VariableUtilisateur
+  lit le CalendrierOccupation
+  ou le QuotaConsommation (figure 4)
+end note
+
+note bottom of VariableMesure
+  agregation ∈ {DERNIERE, MOYENNE, MIN, MAX}
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml fig3_actions_declenchements_ordres
+title Figure 3 — Vue « actions, déclenchements, ordres et dérogations »
+hide empty methods
+hide empty members
+skinparam class<<config>> {
+  BackgroundColor #EEEEEE
+}
+
+class Regle {
+  nom
+  active
+  priorite
+}
+class Action {
+  parametres
+  duree
+  ordre
+}
+class Declenchement {
+  horodatage
+  resultat
+  motif
+}
+class OrdreCommande {
+  parametres
+  horodatage
+  statut
+  origine
+}
+class Derogation {
+  debut
+  fin
+  motif
+}
+class TypeAction <<config>>
+class DefinitionCommande <<config>>
+class Actionneur
+class Utilisateur
+
+Regle "1" *-- "1..*" Action
+Regle "1" -- "*" Declenchement : produit
+Declenchement "1" -- "0..*" OrdreCommande : génère
+Derogation "1" -- "0..*" OrdreCommande : génère
+Derogation "*" --> "1" Utilisateur : demandée par
+Derogation "*" --> "1" Actionneur
+
+Action "*" --> "1" TypeAction
+Action "*" --> "0..1" DefinitionCommande
+Action "*" --> "0..1" Actionneur : cible
+OrdreCommande "*" --> "1" DefinitionCommande
+OrdreCommande "*" --> "1" Actionneur : destiné à
+
+note bottom of Declenchement
+  resultat ∈ {APPLIQUE, ECARTE_PAR_ARBITRAGE,
+  BLOQUE_PAR_DEROGATION, HORS_PLAGE, SUSPENDU}
+  SUSPENDU : donnée externe périmée (RG8)
+end note
+
+note bottom of OrdreCommande
+  origine ∈ {REGLE, DEROGATION}
+  statut ∈ {CREE, ENVOYE, ACQUITTE, ECHEC, ANNULE}
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml fig4_alertes_extensions_saisies
+title Figure 4 — Vue « alertes, extensions et saisies de l'utilisateur »
+hide empty methods
+hide empty members
+skinparam class<<config>> {
+  BackgroundColor #EEEEEE
+}
+skinparam class<<ext>> {
+  BackgroundColor #FFF2CC
+}
+
+class SeuilAlerte {
+  operateur
+  valeur
+  gravite
+  dureeMaintien
+}
+class Alerte {
+  horodatage
+  gravite
+  message
+  statut
+  origine
+}
+class Notification {
+  horodatage
+  statutEnvoi
+}
+class Acquittement {
+  horodatage
+  commentaire
+}
+class CanalNotification {
+  nom
+  parametres
+}
+class Utilisateur
+class VariableMesure
+class Organisation
+class ActivationModule {
+  parametres
+  actif
+}
+class ModuleExtension <<ext>> {
+  nom
+  version
+  statut
+}
+class ModuleCanal <<ext>>
+class ModuleProtocole <<ext>>
+class ModuleAction <<ext>>
+class ModuleSource <<ext>>
+class SourceExterne <<ext>> {
+  nom
+  parametres
+}
+class DonneeExterne {
+  cle
+  valeur
+  horodatage
+  validiteJusqua
+}
+class QuotaConsommation {
+  plafond
+  periode
+  consomme
+}
+class CalendrierOccupation
+class Creneau {
+  debut
+  fin
+  occupe
+}
+class DefinitionGrandeur <<config>>
+class Site
+
+' Alertes
+SeuilAlerte "*" --> "1" VariableMesure
+SeuilAlerte "0..1" -- "*" Alerte : déclenche
+SeuilAlerte "*" -- "1..*" CanalNotification
+SeuilAlerte "*" --> "1..*" Utilisateur : destinataires
+Alerte "1" -- "*" Notification
+Alerte "1" -- "0..1" Acquittement
+Notification "*" --> "1" CanalNotification
+Notification "*" --> "1" Utilisateur
+Acquittement "*" --> "1" Utilisateur
+
+' Extensions
+Organisation "1" -- "*" ActivationModule
+ActivationModule "*" --> "1" ModuleExtension
+ModuleExtension <|-- ModuleCanal
+ModuleExtension <|-- ModuleProtocole
+ModuleExtension <|-- ModuleAction
+ModuleExtension <|-- ModuleSource
+CanalNotification "*" --> "1" ModuleCanal
+SourceExterne "*" --> "1" ModuleSource
+SourceExterne "1" -- "*" DonneeExterne : fournit
+
+' Saisies de l'utilisateur
+QuotaConsommation "*" --> "1" Utilisateur : défini par
+QuotaConsommation "*" --> "1" DefinitionGrandeur
+QuotaConsommation "*" --> "1" Site
+CalendrierOccupation "*" --> "1" Utilisateur : saisi par
+CalendrierOccupation "*" --> "1" Site
+CalendrierOccupation "1" *-- "*" Creneau
+
+note bottom of Alerte
+  statut ∈ {ACTIVE, NOTIFIEE, ACQUITTEE}
+  origine ∈ {SEUIL, ORDRE_EN_ECHEC, EQUIPEMENT_HORS_LIGNE}
+end note
+@enduml

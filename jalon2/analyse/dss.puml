@@ -1,0 +1,296 @@
+' =====================================================================
+' Étape 4 — Diagrammes de séquence système (DSS 1 à 8)
+' La plateforme est une boîte noire.
+' =====================================================================
+
+' ---------------------------------------------------------------------
+@startuml dss1_definir_type
+title DSS 1 — Définir un type de capteur ou d'actionneur
+autonumber
+
+actor "Administrateur" as Admin
+participant "Plateforme" as P
+
+note over P
+  Précondition : le module de protocole
+  visé est branché et activé
+end note
+
+Admin -> P : demanderCreationType(nature)
+P --> Admin : catalogue (unités, protocoles actifs, types existants)
+
+alt nature = CAPTEUR
+  Admin -> P : définirTypeCapteur(nom, protocole,\ngrandeurs[nom, typeValeur, unité, min, max])
+else nature = ACTIONNEUR
+  Admin -> P : définirTypeActionneur(nom, protocole,\ncommandes[nom, paramètres[nom, type, unité]])
+end
+
+note over P
+  Validation : nom unique dans la configuration,
+  unité connue, au moins une grandeur
+  ou une commande, protocole actif
+end note
+
+alt définition valide
+  P --> Admin : typeCréé(typeId)
+else définition invalide
+  P --> Admin : erreur(motif : nom déjà utilisé, unité inconnue,\nprotocole non branché)
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss2_site_equipement
+title DSS 2 — Définir la structure d'un site et enregistrer un équipement
+autonumber
+
+actor "Opérateur de site" as Op
+participant "Plateforme" as P
+
+== Définir la structure d'un site ==
+loop pour chaque nœud de l'arborescence
+  Op -> P : créerSite(nom, niveauId, parentId)
+  alt niveau autorisé sous le parent
+    P --> Op : siteCréé(siteId)
+  else niveau incompatible ou parent hors périmètre
+    P --> Op : erreur(niveau non autorisé)
+  end
+end
+
+== Enregistrer un équipement ==
+Op -> P : enregistrerÉquipement(typeEquipementId, identifiant,\nsiteId, adresseProtocole)
+alt valide
+  P --> Op : équipementEnregistré(équipementId, statut = HORS_LIGNE)
+  note over P
+    L'équipement passe EN_LIGNE
+    à son premier message
+  end note
+else type inconnu, identifiant déjà utilisé ou site hors périmètre
+  P --> Op : erreur(motif)
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss3_creer_regle
+title DSS 3 — Créer une règle d'automatisation
+autonumber
+
+actor "Opérateur de site" as Op
+participant "Plateforme" as P
+
+Op -> P : ouvrirÉditeurRègle(siteId)
+P --> Op : éléments disponibles (grandeurs mesurables sous le site,\ndonnées externes, calendrier, quota, actions et commandes)
+Op -> P : définirCondition(arbre de conditions :\nvariable, opérateur, seuil, durée, ET/OU/NON)
+Op -> P : définirActions(type d'action, cible, commande, paramètres)
+
+opt plages horaires et priorité
+  Op -> P : définirPlagesEtPriorité(plages[jours, début, fin], priorité)
+end
+
+Op -> P : validerRègle(nom)
+
+note over P
+  Contrôles : variables existantes, types compatibles
+  (ex. grandeur booléenne comparée à un nombre),
+  cible et commande existantes, plages cohérentes
+end note
+
+alt règle valide, sans conflit
+  P --> Op : règleActivée(règleId)
+else conflit potentiel (même cible, même priorité)
+  P --> Op : avertissement(règles concernées)
+  Op -> P : confirmerOuModifierPriorité(priorité)
+  P --> Op : règleActivée(règleId)
+else règle invalide
+  P --> Op : erreurs[ ]
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss4_cycle_automatisation
+title DSS 4 — Cycle d'automatisation : collecter, évaluer, commander
+autonumber
+
+participant "Capteur" as Cap
+participant "Source de données\nexterne" as Src
+participant "Plateforme" as P
+participant "Actionneur" as Act
+participant "Canal de\nnotification" as Canal
+
+Cap -> P : transmettreMesure(équipementId, grandeur, valeur, horodatage)
+
+alt mesure valide (équipement connu, grandeur définie, valeur dans les bornes)
+  note over P
+    Mesure enregistrée. Déclenchement de l'évaluation
+    (arrivée d'une mesure ou début d'une plage horaire)
+  end note
+
+  opt une règle utilise une donnée externe
+    P -> Src : demanderDonnées(clé)
+    alt source disponible et donnée valide
+      Src --> P : données(clé, valeur, validité)
+    else source indisponible ou donnée périmée
+      note over P
+        Règle suspendue, déclenchement
+        journalisé SUSPENDU (RG8)
+      end note
+    end
+  end
+
+  note over P
+    1. règles actives du site, filtrées par plage horaire
+    2. évaluation des conditions
+    3. arbitrage : dérogation > priorité la plus haute
+       > politique d'arbitrage en cas d'égalité
+  end note
+
+  alt condition vraie et ordre retenu par l'arbitrage
+    P -> Act : envoyerOrdre(commande, paramètres)
+    Act --> P : accuséExécution(statut)
+    opt échec ou délai dépassé
+      P -> Canal : diffuserAlerte(destinataire, message, gravité)
+    end
+  else condition fausse ou ordre écarté
+    note over P : aucun ordre, déclenchement journalisé
+  end
+
+else mesure invalide
+  P --> Cap : rejet(motif)
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss5_alerte
+title DSS 5 — Déclencher, diffuser et acquitter une alerte
+autonumber
+
+participant "Capteur" as Cap
+participant "Plateforme" as P
+participant "Canal de\nnotification" as Canal
+actor "Opérateur de site" as Op
+
+Cap -> P : transmettreMesure(équipementId, grandeur, valeur, horodatage)
+note over P : Comparaison aux seuils d'alerte du site
+
+alt seuil franchi (valeur maintenue pendant la durée définie)
+  note over P : Alerte créée, statut ACTIVE
+  loop pour chaque destinataire du seuil
+    P -> Canal : diffuserAlerte(destinataire, message, gravité)
+    alt envoi réussi
+      Canal --> P : accuséEnvoi(OK)
+    else échec d'envoi
+      Canal --> P : accuséEnvoi(ÉCHEC)
+      note over P : essai sur le canal suivant, échec journalisé
+    end
+  end
+  note over P : statut NOTIFIÉE
+  Op -> P : acquitterAlerte(alerteId, commentaire)
+  alt opérateur autorisé
+    P --> Op : alerteAcquittée (statut ACQUITTÉE)
+  else non autorisé ou alerte déjà acquittée
+    P --> Op : erreur(motif)
+  end
+else seuil non franchi
+  note over P : aucune action
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss6_derogation
+title DSS 6 — Déroger manuellement à une règle
+autonumber
+
+actor "Utilisateur final" as UF
+participant "Plateforme" as P
+participant "Actionneur" as Act
+
+UF -> P : demanderDérogation(actionneurId, commande, paramètres, durée)
+
+note over P
+  Contrôle : rôle, périmètre de l'utilisateur,
+  commande définie pour ce type d'actionneur
+end note
+
+alt demande autorisée
+  P -> Act : envoyerOrdre(commande, paramètres)
+  Act --> P : accuséExécution(statut)
+  P --> UF : dérogationActive(jusqu'à)
+  note over P
+    Pendant la dérogation, les règles visant
+    cet actionneur sont écartées (BLOQUE_PAR_DEROGATION)
+  end note
+  opt annulation anticipée
+    UF -> P : annulerDérogation(dérogationId)
+    P --> UF : dérogationAnnulée (reprise par les règles)
+  end
+else refus
+  P --> UF : erreur(non autorisé ou commande inconnue)
+end
+
+note over P : À l'expiration, le moteur reprend la main
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss7_module_extension
+title DSS 7 — Brancher un module d'extension
+autonumber
+
+actor "Administrateur" as Admin
+participant "Plateforme" as P
+participant "Système externe\n(source, protocole, canal)" as Ext
+
+Admin -> P : déposerModule(paquet)
+
+note over P
+  Vérification du contrat : point d'extension
+  implémenté, version compatible, interface complète
+end note
+
+alt module conforme
+  P --> Admin : moduleInstallé(moduleId, point d'extension, paramètres requis)
+  Admin -> P : configurerModule(moduleId, organisationId, paramètres)
+  P -> Ext : testerConnexion(paramètres)
+  alt connexion réussie
+    Ext --> P : OK
+    P --> Admin : moduleActivé
+    note over P
+      Le module apparaît dans le catalogue de l'organisation
+      (protocole, source, type d'action ou canal)
+    end note
+  else échec de connexion
+    Ext --> P : erreur
+    P --> Admin : activationRefusée(motif)
+  end
+else module non conforme
+  P --> Admin : rejet(motif)
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml dss8_calendrier_quota
+title DSS 8 — Définir un calendrier d'occupation et un quota de consommation
+autonumber
+
+actor "Utilisateur final" as UF
+participant "Plateforme" as P
+
+== Définir un calendrier d'occupation ==
+UF -> P : saisirCalendrier(siteId, créneaux[début, fin, occupé])
+alt créneaux valides
+  P --> UF : calendrierEnregistré
+else chevauchement ou site hors périmètre
+  P --> UF : erreur(motif)
+end
+
+== Définir un quota de consommation ==
+UF -> P : définirQuota(siteId, grandeur, plafond, période)
+alt quota valide
+  P --> UF : quotaEnregistré
+else grandeur inconnue ou plafond invalide
+  P --> UF : erreur(motif)
+end
+
+note over P
+  Le calendrier et le quota deviennent des variables
+  utilisables dans les conditions des règles
+end note
+@enduml

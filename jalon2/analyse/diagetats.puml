@@ -1,0 +1,76 @@
+' =====================================================================
+' Étape 4 — Diagrammes d'états des objets métier principaux
+' =====================================================================
+
+' ---------------------------------------------------------------------
+@startuml etat_alerte
+title Diagramme d'états — Alerte (RG6)
+hide empty description
+
+[*] --> ACTIVE : seuil franchi pendant sa durée\nou événement système\n(ordre en échec, équipement hors ligne)
+
+ACTIVE --> NOTIFIEE : diffuser() [au moins un envoi réussi]
+ACTIVE --> ACTIVE : diffuser() [tous les canaux en échec]\n/ journaliser l'échec, réessayer
+
+NOTIFIEE --> ACQUITTEE : acquitter(utilisateur) [utilisateur autorisé]
+NOTIFIEE --> NOTIFIEE : acquitter(utilisateur) [non autorisé]\n/ refuser
+
+ACQUITTEE --> [*]
+
+note right of ACQUITTEE
+  Une alerte acquittée ne peut
+  plus être notifiée ni acquittée
+  une seconde fois.
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml etat_ordre_commande
+title Diagramme d'états — OrdreCommande
+
+[*] --> CREE : règle retenue par l'arbitrage\nou dérogation acceptée
+
+CREE --> ENVOYE : envoyer()
+CREE --> ANNULE : annuler()\n[dérogation annulée ou ordre écarté]
+
+ENVOYE --> ACQUITTE : accusé d'exécution reçu
+ENVOYE --> ECHEC : erreur ou délai dépassé\n/ lever une alerte
+
+ACQUITTE --> [*]
+ECHEC --> [*]
+ANNULE --> [*]
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml etat_configuration
+title Diagramme d'états — Configuration d'une organisation (I6)
+
+[*] --> BROUILLON : créer une nouvelle version
+
+BROUILLON --> BROUILLON : modifier()
+BROUILLON --> BROUILLON : activer() [valider() renvoie des erreurs]\n/ afficher la liste des erreurs
+BROUILLON --> ACTIVE : activer() [valider() sans erreur]\n/ archiver l'ancienne version active
+
+ACTIVE --> ARCHIVEE : une autre version est activée
+
+ARCHIVEE --> [*]
+
+note right of ACTIVE
+  Une seule configuration ACTIVE
+  par organisation (I6).
+end note
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml etat_equipement
+title Diagramme d'états — Équipement
+
+[*] --> HORS_LIGNE : enregistrer un équipement
+
+HORS_LIGNE --> EN_LIGNE : premier message reçu\nou connexion rétablie
+EN_LIGNE --> HORS_LIGNE : aucun message pendant le délai prévu\nou ordre en échec\n/ lever une alerte « équipement hors ligne »
+
+EN_LIGNE --> EN_LIGNE : mesure reçue / mettre à jour la date du dernier message
+
+HORS_LIGNE --> [*] : retirer l'équipement
+@enduml

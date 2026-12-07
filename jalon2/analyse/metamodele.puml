@@ -1,0 +1,99 @@
+@startuml fig5_metamodele
+title Figure 5 — Métamodèle de configuration (une configuration par organisation, versionnée)
+hide empty methods
+hide empty members
+skinparam class<<config>> {
+  BackgroundColor #EEEEEE
+}
+skinparam class<<ext>> {
+  BackgroundColor #FFF2CC
+}
+
+class Organisation
+class Configuration {
+  version
+  statut
+}
+class TypeEquipement {
+  nom
+  nature
+  protocole
+}
+class DefinitionGrandeur {
+  nom
+  typeValeur
+  min
+  max
+}
+class DefinitionCommande {
+  nom
+}
+class DefinitionParametre {
+  nom
+  typeValeur
+  obligatoire
+  valeurParDefaut
+}
+class Unite {
+  symbole
+  libelle
+}
+class NiveauSite {
+  nom
+}
+class Regle <<config>>
+class PolitiqueArbitrage {
+  critere
+}
+class TypeAction {
+  nom
+}
+class SeuilAlerte <<config>>
+class CanalNotification <<config>>
+class PointExtension <<ext>> {
+  nom
+  categorie
+  contrat
+}
+
+Organisation "1" -- "*" Configuration
+
+Configuration "1" *-- "*" TypeEquipement
+Configuration "1" *-- "*" Unite
+Configuration "1" *-- "*" NiveauSite
+Configuration "1" *-- "*" Regle
+Configuration "1" *-- "1" PolitiqueArbitrage
+Configuration "1" *-- "*" TypeAction
+Configuration "1" *-- "*" SeuilAlerte
+Configuration "1" *-- "*" CanalNotification
+
+TypeEquipement "1" *-- "*" DefinitionGrandeur : mesure
+TypeEquipement "1" *-- "*" DefinitionCommande : accepte
+DefinitionCommande "1" *-- "*" DefinitionParametre
+DefinitionGrandeur "*" --> "1" Unite
+DefinitionParametre "*" --> "0..1" Unite
+NiveauSite "*" --> "0..1" NiveauSite : parent autorisé
+
+TypeAction "*" --> "1" PointExtension : implémente
+CanalNotification "*" --> "1" PointExtension : implémente
+
+note right of Configuration
+  statut ∈ {BROUILLON, ACTIVE, ARCHIVEE}
+end note
+
+note right of TypeEquipement
+  nature ∈ {CAPTEUR, ACTIONNEUR}
+  CAPTEUR → au moins une grandeur
+  ACTIONNEUR → au moins une commande
+end note
+
+note bottom of Regle
+  Regle et SeuilAlerte : détail
+  aux figures 2, 3 et 4
+end note
+
+note bottom of PointExtension
+  categorie ∈ {PROTOCOLE, SOURCE_EXTERNE,
+  TYPE_ACTION, CANAL_ALERTE}
+end note
+@enduml
