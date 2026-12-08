@@ -1,0 +1,178 @@
+@startuml j3_classes_4_execution
+title Figure 17 — Diagramme de classes de conception : Execution et points d'extension (Strategy, Command, Observer, Adapter)
+skinparam classAttributeIconSize 0
+hide empty members
+skinparam packageStyle rectangle
+
+package "Execution" {
+
+  class MoteurRegles {
+    + surEvenement(e : Evenement)
+    + executerCycle(site : Site, instant : Instant)
+  }
+
+  class ArbitreConflits {
+    - politiques : Map<CritereArbitrage, PolitiqueArbitrage>
+    + arbitrer(candidats : List<OrdreCommande>) : List<OrdreCommande>
+  }
+
+  interface PolitiqueArbitrage {
+    + departager(egaux : List<OrdreCommande>) : OrdreCommande
+  }
+  class PlusRecente
+  class PlusRestrictive
+
+  class Dispatcher {
+    + envoyer(ordre : OrdreCommande)
+  }
+
+  class OrdreCommande {
+    - commande : String
+    - parametres : Map
+    - origine : Origine
+    - statut : StatutOrdre
+    + executer(protocole : IProtocole) : ResultatEnvoi
+    + annuler()
+  }
+
+  class ServiceDerogation {
+    + deroger(utilisateurId : String, actionneur : Actionneur, commande : String, parametres : Map, duree : Duree)
+    + annuler(derogationId : String)
+  }
+
+  class Declenchement {
+    - instant : Instant
+    - resultat : ResultatDeclenchement
+    - motif : String
+  }
+
+  class OrdreEchoue {
+    - ordreId : String
+  }
+
+  enum StatutOrdre {
+    CREE
+    ENVOYE
+    ACQUITTE
+    ECHEC
+    ANNULE
+  }
+
+  enum Origine {
+    REGLE
+    DEROGATION
+  }
+
+  enum ResultatDeclenchement {
+    APPLIQUE
+    ECARTE_PAR_ARBITRAGE
+    BLOQUE_PAR_DEROGATION
+    HORS_PLAGE
+    SUSPENDU
+  }
+
+  MoteurRegles --> ArbitreConflits
+  MoteurRegles --> Dispatcher
+  MoteurRegles ..> ContexteEvaluation : crée
+  MoteurRegles ..> Declenchement : journalise
+  ArbitreConflits --> PolitiqueArbitrage
+  PolitiqueArbitrage <|.. PlusRecente
+  PolitiqueArbitrage <|.. PlusRestrictive
+  Dispatcher ..> OrdreCommande : invoque executer()
+  ServiceDerogation --> Dispatcher
+  ServiceDerogation ..> OrdreCommande : crée (origine DEROGATION)
+}
+
+package "Points d'extension (noyau)" {
+  interface IProtocole {
+    + envoyer(commande : String, parametres : Map) : ResultatEnvoi
+    + etat() : EtatConnexion
+  }
+  interface ISourceExterne {
+    + lire(cle : String) : DonneeExterne
+  }
+  interface IAction {
+    + executer(ctx : ContexteEvaluation, parametres : Map) : ResultatAction
+  }
+  interface ICanalAlerte {
+    + envoyer(n : Notification) : ResultatEnvoi
+  }
+}
+
+package "Extensions : Protocoles" {
+  class ModuleLoRaWAN {
+    + envoyer(commande : String, parametres : Map) : ResultatEnvoi
+    + etat() : EtatConnexion
+  }
+  class BibliothequeLoRaWAN {
+    + envoyerTrame(octets : byte[]) : int
+    + recevoirTrames() : List<byte[]>
+  }
+  class ModuleKNX
+  class ModuleModbus
+
+  ModuleLoRaWAN --> BibliothequeLoRaWAN : adapte
+}
+
+IProtocole <|.. ModuleLoRaWAN
+IProtocole <|.. ModuleKNX
+IProtocole <|.. ModuleModbus
+
+' Classes définies dans d'autres fichiers (rappel)
+interface IEcouteurEvenement
+interface IBusEvenements
+class ContexteEvaluation
+interface IConfigurationReader
+interface IRegistreModules
+interface IAutorisation
+class RepertoireRegles
+class Regle
+class Actionneur
+abstract class Evenement
+
+
+' Liens vers les autres sous-systèmes
+MoteurRegles ..|> IEcouteurEvenement
+MoteurRegles ..> RepertoireRegles : reglesApplicables()
+MoteurRegles ..> IAction : actions sans actionneur
+ArbitreConflits ..> RepertoireRegles : derogationActive()
+ArbitreConflits ..> IConfigurationReader : critereArbitrage()
+Dispatcher ..> IRegistreModules : protocole(cle)
+Dispatcher ..> IBusEvenements : publie OrdreEchoue
+OrdreCommande "*" --> "1" Actionneur
+OrdreCommande ..> IProtocole : récepteur
+Declenchement "*" --> "1" Regle
+ServiceDerogation ..> IAutorisation : peut()
+ServiceDerogation ..> RepertoireRegles : enregistrerDerogation()
+OrdreEchoue --|> Evenement
+
+note top of PolitiqueArbitrage
+  <<Strategy>>
+  Comment départager deux ordres de même
+  priorité. La configuration choisit le
+  critère ; nouvelle politique = nouvelle
+  classe, sans toucher ArbitreConflits.
+end note
+
+note right of Dispatcher
+  <<Command>>
+  Commande : OrdreCommande (executer, annuler)
+  Invocateur : Dispatcher (exécute, met à jour
+  le statut, journalise, publie OrdreEchoue)
+  Récepteur : IProtocole
+end note
+
+note bottom of ModuleLoRaWAN
+  <<Adapter>>
+  Cible : IProtocole
+  Adapté : BibliothequeLoRaWAN (API du fabricant)
+  Adaptateur : ModuleLoRaWAN traduit
+  envoyer() en trames LoRaWAN.
+end note
+
+note left of MoteurRegles
+  <<Observer>>
+  Observateur concret : s'abonne à
+  MESURE_RECUE sur IBusEvenements.
+end note
+@enduml

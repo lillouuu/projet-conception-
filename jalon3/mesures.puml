@@ -1,0 +1,218 @@
+@startuml j3_classes_2_mesures_contexte
+title Figure 15 — Diagramme de classes de conception : Mesures et Contexte (Observer, Strategy)
+skinparam classAttributeIconSize 0
+hide empty members
+skinparam packageStyle rectangle
+
+package "Mesures" {
+
+  interface IMesureReader {
+    + derniere(capteur : Capteur, grandeur : DefinitionGrandeur) : Mesure
+    + historique(capteur : Capteur, grandeur : DefinitionGrandeur, periode : Periode) : List<Mesure>
+    + agreger(site : Site, grandeur : DefinitionGrandeur, fonction : FonctionAgregation, fenetre : Duree) : Valeur
+  }
+
+  interface IBusEvenements {
+    + publier(e : Evenement)
+    + souscrire(type : TypeEvenement, ecouteur : IEcouteurEvenement)
+  }
+
+  interface IEcouteurEvenement {
+    + surEvenement(e : Evenement)
+  }
+
+  class ServiceMesures {
+    + enregistrer(brut : MesureBrute)
+    + verifierEquipementsSilencieux(instant : Instant)
+  }
+
+  class BusEvenements {
+    - abonnes : Map<TypeEvenement, List<IEcouteurEvenement>>
+  }
+
+  class MesureBrute {
+    - adresseEquipement : String
+    - cleGrandeur : String
+    - valeur : Valeur
+    - horodatage : Instant
+  }
+
+  class Mesure {
+    - valeur : Valeur
+    - horodatage : Instant
+    - qualite : Qualite
+  }
+
+  abstract class Evenement {
+    - type : TypeEvenement
+    - sourceId : String
+    - instant : Instant
+  }
+
+  class MesureRecue {
+    - mesure : Mesure
+  }
+
+  class EquipementHorsLigne {
+    - equipementId : String
+  }
+
+  enum TypeEvenement {
+    MESURE_RECUE
+    ORDRE_ECHOUE
+    EQUIPEMENT_HORS_LIGNE
+  }
+
+  interface FonctionAgregation {
+    + appliquer(mesures : List<Mesure>) : Valeur
+  }
+  class Derniere
+  class Moyenne
+  class Min
+  class Max
+
+  ServiceMesures ..|> IMesureReader
+  BusEvenements ..|> IBusEvenements
+  ServiceMesures --> IBusEvenements : publie
+  ServiceMesures ..> MesureBrute
+  ServiceMesures "1" --> "*" Mesure : stocke
+  IBusEvenements ..> IEcouteurEvenement : notifie
+  Evenement <|-- MesureRecue
+  Evenement <|-- EquipementHorsLigne
+  MesureRecue --> Mesure
+  FonctionAgregation <|.. Derniere
+  FonctionAgregation <|.. Moyenne
+  FonctionAgregation <|.. Min
+  FonctionAgregation <|.. Max
+}
+
+package "Contexte" {
+
+  interface IContexteReader {
+    + valeur(variable : Variable, instant : Instant) : ValeurHorodatee
+  }
+
+  class ServiceContexte
+
+  class ContexteEvaluation {
+    - instant : Instant
+    - site : Site
+    + valeur(v : Variable) : ValeurHorodatee
+  }
+
+  abstract class Variable {
+    - id : String
+    - nom : String
+    - typeValeur : TypeValeur
+    + {abstract} valeur(ctx : ContexteEvaluation) : ValeurHorodatee
+    + estValide(instant : Instant) : boolean
+  }
+
+  class VariableMesure {
+    - fenetre : Duree
+  }
+
+  class VariableExterne {
+    - cle : String
+    - validiteMax : Duree
+  }
+
+  class VariableUtilisateur
+
+  class ValeurHorodatee {
+    - valeur : Valeur
+    - horodatage : Instant
+    - disponible : boolean
+  }
+
+  class SourceExterne {
+    - cleModule : String
+    - parametres : Map
+    - periodicite : Duree
+    + rafraichir()
+  }
+
+  class DonneeExterne {
+    - cle : String
+    - valeur : Valeur
+    - horodatage : Instant
+    - validiteJusqua : Instant
+    + estValide(instant : Instant) : boolean
+  }
+
+  class CalendrierOccupation {
+    + estOccupe(instant : Instant) : boolean
+  }
+
+  class Creneau {
+    - debut : Instant
+    - fin : Instant
+    - occupe : boolean
+  }
+
+  class QuotaConsommation {
+    - plafond : Valeur
+    - periode : Duree
+    + reste(instant : Instant) : Valeur
+  }
+
+  ServiceContexte ..|> IContexteReader
+  ContexteEvaluation --> IContexteReader : lecteur
+  Variable <|-- VariableMesure
+  Variable <|-- VariableExterne
+  Variable <|-- VariableUtilisateur
+  Variable ..> ValeurHorodatee
+  VariableExterne "*" --> "1" SourceExterne
+  SourceExterne "1" *-- "*" DonneeExterne
+  VariableUtilisateur "*" --> "0..1" CalendrierOccupation
+  VariableUtilisateur "*" --> "0..1" QuotaConsommation
+  CalendrierOccupation "1" *-- "*" Creneau
+}
+
+' Classes définies dans d'autres fichiers (rappel)
+class Capteur
+class Site
+class DefinitionGrandeur
+interface IRegistreModules
+interface ISourceExterne {
+  + lire(cle : String) : DonneeExterne
+}
+
+
+' Liens vers les autres sous-systèmes
+VariableMesure "*" --> "1" FonctionAgregation : fonction
+VariableMesure ..> IMesureReader : lit
+ServiceContexte ..> IRegistreModules : obtient ISourceExterne
+SourceExterne ..> ISourceExterne : lire(cle)
+Mesure "*" --> "1" Capteur
+Mesure "*" --> "1" DefinitionGrandeur
+VariableMesure "*" --> "1" Site : périmètre
+VariableMesure "*" --> "1" DefinitionGrandeur
+CalendrierOccupation "*" --> "1" Site
+QuotaConsommation "*" --> "1" Site
+QuotaConsommation "*" --> "1" DefinitionGrandeur
+
+note right of IBusEvenements
+  <<Observer>>
+  Sujet : IBusEvenements (BusEvenements)
+  Observateur : IEcouteurEvenement,
+  implémentée par MoteurRegles (Execution)
+  et ServiceAlertes (Alertes).
+  ServiceMesures publie MesureRecue
+  sans connaître ses abonnés.
+end note
+
+note bottom of FonctionAgregation
+  <<Strategy>>
+  Façon d'agréger les mesures d'un site,
+  choisie pour chaque variable.
+  Nouvelle fonction = nouvelle classe,
+  sans modifier VariableMesure.
+end note
+
+note bottom of ValeurHorodatee
+  disponible = false si la donnée externe
+  est périmée (RG8) : la condition vaudra
+  INDETERMINE.
+end note
+@enduml

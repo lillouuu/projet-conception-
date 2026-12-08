@@ -1,0 +1,116 @@
+@startuml paquetages
+title Diagramme de paquetages — Plateforme générique de supervision et d'automatisation
+skinparam packageStyle folder
+
+package "Noyau" {
+  package "Administration" as Administration {
+  }
+  package "Metamodele" as Metamodele {
+  }
+  package "Sites" as Sites {
+  }
+  package "Mesures" as Mesures {
+  }
+  package "Contexte" as Contexte {
+  }
+  package "Regles" as Regles {
+  }
+  package "Execution" as Execution {
+  }
+  package "Alertes" as Alertes {
+  }
+
+  ' Interfaces fournies par les sous-systèmes du noyau
+  () "IConfigurationReader" as ICR
+  () "IMesureReader" as IMR
+  () "IBusEvenements" as IBus
+  () "IContexteReader" as ICtx
+  () "IAutorisation" as IAut
+  () "IRegistreModules" as IReg
+
+  ' Points d'extension : définis par le noyau, réalisés par les extensions
+  () "IProtocole" as IProto
+  () "ISourceExterne" as ISrc
+  () "IAction" as IAct
+  () "ICanalAlerte" as ICan
+}
+
+package "Extensions" {
+  package "Protocoles" as ExtProto {
+  }
+  package "SourcesExternes" as ExtSrc {
+  }
+  package "ActionsEtCanaux" as ExtAct {
+  }
+}
+
+package "Configurations" {
+  package "Config_Irrigation" as CfgIrr {
+  }
+  package "Config_Batiment" as CfgBat {
+  }
+}
+
+' ===== Qui fournit quelle interface =====
+Metamodele -- ICR : fournit
+Mesures -- IMR : fournit
+Mesures -- IBus : fournit
+Contexte -- ICtx : fournit
+Administration -- IAut : fournit
+Administration -- IReg : fournit
+
+' ===== Qui utilise quelle interface (sans cycle) =====
+Sites ..> ICR
+Mesures ..> ICR
+Contexte ..> ICR
+Regles ..> ICR
+Execution ..> ICR
+Alertes ..> ICR
+
+Contexte ..> IMR
+Contexte ..> IReg
+Regles ..> ICtx
+Execution ..> ICtx
+Execution ..> IBus
+Execution ..> IAut
+Execution ..> IReg
+Alertes ..> ICtx
+Alertes ..> IBus
+Alertes ..> IAut
+Alertes ..> IReg
+
+' Dépendances directes (sans interface dédiée)
+Administration ..> Metamodele
+Administration ..> Sites
+Mesures ..> Sites
+Contexte ..> Sites
+Regles ..> Sites
+Regles ..> Contexte
+Execution ..> Regles
+Execution ..> Sites
+
+' ===== Points d'extension : le noyau utilise, l'extension réalise =====
+Execution ..> IProto
+Execution ..> IAct
+Contexte ..> ISrc
+Alertes ..> ICan
+
+ExtProto ..> IProto : <<réalise>>
+ExtSrc ..> ISrc : <<réalise>>
+ExtAct ..> IAct : <<réalise>>
+ExtAct ..> ICan : <<réalise>>
+ExtProto ..> Mesures : transmet les mesures
+
+' ===== Les configurations sont des données décrites avec le métamodèle =====
+CfgIrr ..> ICR
+CfgBat ..> ICR
+
+legend right
+  |= Notation |= Signification |
+  | trait plein vers ○ (« fournit ») | le paquetage **fournit** l'interface |
+  | flèche pointillée vers ○ | le paquetage **utilise** l'interface |
+  | flèche pointillée « réalise » | l'extension **réalise** un point d'extension du noyau |
+  | flèche pointillée vers un paquetage | dépendance directe |
+endlegend
+
+@enduml

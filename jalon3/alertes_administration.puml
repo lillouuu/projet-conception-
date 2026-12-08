@@ -1,0 +1,218 @@
+@startuml j3_classes_5_alertes_administration
+title Figure 18 — Diagramme de classes de conception : Alertes et Administration (State, Factory Method)
+skinparam classAttributeIconSize 0
+hide empty members
+skinparam packageStyle rectangle
+
+package "Alertes" {
+
+  class ServiceAlertes {
+    + surEvenement(e : Evenement)
+    + acquitter(alerteId : String, utilisateurId : String, commentaire : String)
+  }
+
+  class SeuilAlerte {
+    - operateur : Operateur
+    - valeur : Valeur
+    - dureeMaintien : Duree
+    - gravite : Gravite
+    - destinataires : List<String>
+    + franchi(ctx : ContexteEvaluation) : boolean
+  }
+
+  class Alerte {
+    - id : String
+    - origine : OrigineAlerte
+    - gravite : Gravite
+    - message : String
+    - creeLe : Instant
+    + notifier()
+    + acquitter(utilisateurId : String, commentaire : String)
+    ~ changerEtat(e : EtatAlerte)
+  }
+
+  interface EtatAlerte {
+    + notifier(a : Alerte)
+    + acquitter(a : Alerte, utilisateurId : String, commentaire : String)
+  }
+  class Active
+  class Notifiee
+  class Acquittee
+
+  class DiffuseurAlertes {
+    + diffuser(alerte : Alerte) : boolean
+  }
+
+  class CanalNotification {
+    - nom : String
+    - cleModule : String
+    - parametres : Map
+  }
+
+  class Notification {
+    - destinataireId : String
+    - horodatage : Instant
+    - statut : StatutEnvoi
+  }
+
+  class Acquittement {
+    - utilisateurId : String
+    - instant : Instant
+    - commentaire : String
+  }
+
+  enum OrigineAlerte {
+    SEUIL
+    ORDRE_EN_ECHEC
+    EQUIPEMENT_HORS_LIGNE
+  }
+
+  ServiceAlertes "1" --> "*" SeuilAlerte
+  ServiceAlertes ..> Alerte : crée
+  ServiceAlertes --> DiffuseurAlertes
+  SeuilAlerte "*" --> "1..*" CanalNotification
+  SeuilAlerte "0..1" -- "*" Alerte : déclenche
+  Alerte --> EtatAlerte : etat
+  EtatAlerte <|.. Active
+  EtatAlerte <|.. Notifiee
+  EtatAlerte <|.. Acquittee
+  Alerte "1" *-- "*" Notification
+  Alerte "1" *-- "0..1" Acquittement
+  DiffuseurAlertes ..> Notification : crée
+  Notification "*" --> "1" CanalNotification
+}
+
+package "Administration" {
+
+  interface IAutorisation {
+    + peut(utilisateurId : String, operation : Operation, site : Site) : boolean
+  }
+
+  interface IRegistreModules {
+    + protocole(cle : String) : IProtocole
+    + source(cle : String) : ISourceExterne
+    + action(cle : String) : IAction
+    + canal(cle : String) : ICanalAlerte
+  }
+
+  class Organisation {
+    - id : String
+    - nom : String
+    + activerConfiguration(version : int)
+  }
+
+  class Utilisateur {
+    - id : String
+    - nom : String
+    - email : String
+  }
+
+  class Affectation {
+    - role : Role
+    + couvre(site : Site) : boolean
+  }
+
+  class ControleAcces
+
+  class RegistreModules {
+    - fabriques : Map<String, FabriqueModule>
+    + deposer(f : FabriqueModule)
+    + configurer(org : Organisation, cle : String, parametres : Map) : ActivationModule
+  }
+
+  class ActivationModule {
+    - cleModule : String
+    - parametres : Map
+    - etat : EtatActivation
+    + tester() : boolean
+    + activer()
+  }
+
+  abstract class "FabriqueModule<T>" as FabriqueModule {
+    - cle : String
+    - pointExtension : PointExtension
+    + verifierContrat() : boolean
+    + instancier(parametres : Map) : T
+    # {abstract} creer(parametres : Map) : T
+  }
+
+  enum Role {
+    ADMINISTRATEUR
+    OPERATEUR_SITE
+    UTILISATEUR_FINAL
+  }
+
+  enum PointExtension {
+    PROTOCOLE
+    SOURCE_EXTERNE
+    TYPE_ACTION
+    CANAL_ALERTE
+  }
+
+  ControleAcces ..|> IAutorisation
+  RegistreModules ..|> IRegistreModules
+  Organisation "1" *-- "*" Affectation
+  Affectation "*" --> "1" Utilisateur
+  Organisation "1" *-- "*" ActivationModule
+  ControleAcces ..> Affectation : lit
+  RegistreModules "1" o-- "*" FabriqueModule
+  RegistreModules ..> ActivationModule : vérifie RG7
+  ActivationModule ..> FabriqueModule : instancier()
+}
+
+package "Extensions (fabriques concrètes)" {
+  class FabriqueLoRaWAN {
+    # creer(parametres : Map) : IProtocole
+  }
+  class FabriqueMeteo {
+    # creer(parametres : Map) : ISourceExterne
+  }
+  class FabriqueSMS {
+    # creer(parametres : Map) : ICanalAlerte
+  }
+}
+
+FabriqueModule <|-- FabriqueLoRaWAN
+FabriqueModule <|-- FabriqueMeteo
+FabriqueModule <|-- FabriqueSMS
+
+' Classes définies dans d'autres fichiers (rappel)
+interface IEcouteurEvenement
+interface ICanalAlerte
+interface IProtocole
+interface ISourceExterne
+interface IAction
+class Variable
+class Configuration
+class Site
+class ContexteEvaluation
+
+
+' Liens vers les autres sous-systèmes
+ServiceAlertes ..|> IEcouteurEvenement
+ServiceAlertes ..> IAutorisation : peut() avant acquitter
+SeuilAlerte "*" --> "1" Variable
+DiffuseurAlertes ..> IRegistreModules : canal(cle)
+DiffuseurAlertes ..> ICanalAlerte : envoyer()
+Organisation "1" --> "0..1" Configuration : configurationActive
+Organisation "1" *-- "*" Site
+Affectation "*" --> "0..1" Site : périmètre
+
+note right of EtatAlerte
+  <<State>>
+  Contexte : Alerte
+  États : Active, Notifiee, Acquittee
+  Acquittee.notifier() et Acquittee.acquitter()
+  refusent l'opération : pas de if dispersés (RG6).
+end note
+
+note bottom of FabriqueModule
+  <<Factory Method>>
+  Créateur : FabriqueModule<T>
+  Méthode de fabrique : creer(), redéfinie
+  par chaque fabrique concrète.
+  instancier() vérifie le contrat puis
+  appelle creer() : le noyau n'écrit
+  jamais new ModuleLoRaWAN().
+end note
+@enduml

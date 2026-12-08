@@ -1,0 +1,144 @@
+@startuml j3_classes_3_regles
+title Figure 16 — Diagramme de classes de conception : Regles (Composite, Builder)
+skinparam classAttributeIconSize 0
+hide empty members
+skinparam packageStyle rectangle
+
+package "Regles" {
+
+  class RepertoireRegles {
+    + sauver(regle : Regle)
+    + reglesApplicables(site : Site, instant : Instant) : List<Regle>
+    + enregistrerDerogation(d : Derogation)
+    + derogationActive(actionneur : Actionneur, instant : Instant) : Derogation
+  }
+
+  class Regle {
+    - id : String
+    - nom : String
+    - priorite : int
+    - active : boolean
+    + estApplicable(site : Site, instant : Instant) : boolean
+    + evaluer(ctx : ContexteEvaluation) : Resultat
+  }
+
+  class PlageHoraire {
+    - jours : Set<Jour>
+    - debut : Heure
+    - fin : Heure
+    + contient(instant : Instant) : boolean
+  }
+
+  interface Condition {
+    + evaluer(ctx : ContexteEvaluation) : Resultat
+  }
+
+  class ConditionSimple {
+    - operateur : Operateur
+    - seuil : Valeur
+    - dureeMaintien : Duree
+  }
+
+  class ConditionComposee {
+    - operateur : OperateurLogique
+  }
+
+  class Action {
+    - parametres : Map
+  }
+
+  class Derogation {
+    - commande : String
+    - parametres : Map
+    - debut : Instant
+    - fin : Instant
+    - utilisateurId : String
+    + estActive(instant : Instant) : boolean
+    + annuler()
+  }
+
+  class RegleBuilder {
+    + surSite(site : Site) : RegleBuilder
+    + siCondition(c : Condition) : RegleBuilder
+    + alors(a : Action) : RegleBuilder
+    + plage(p : PlageHoraire) : RegleBuilder
+    + priorite(p : int) : RegleBuilder
+    + construire() : Regle
+  }
+
+  enum Resultat {
+    VRAI
+    FAUX
+    INDETERMINE
+  }
+
+  enum OperateurLogique {
+    ET
+    OU
+    NON
+  }
+
+  enum Operateur {
+    INF
+    INF_EGAL
+    EGAL
+    SUP_EGAL
+    SUP
+  }
+
+  RepertoireRegles "1" o-- "*" Regle
+  RepertoireRegles "1" o-- "*" Derogation
+  Regle "1" *-- "0..*" PlageHoraire
+  Regle "1" *-- "1" Condition
+  Regle "1" *-- "1..*" Action
+  Condition <|.. ConditionSimple
+  Condition <|.. ConditionComposee
+  ConditionComposee "1" o-- "1..*" Condition : enfants
+  RegleBuilder ..> Regle : construit
+}
+
+' Classes définies dans d'autres fichiers (rappel)
+class Site
+class Actionneur
+class Variable
+class TypeAction
+class DefinitionCommande
+class ContexteEvaluation
+interface IConfigurationReader
+
+
+' Liens vers les autres sous-systèmes
+Regle "*" --> "1" Site : siteCible
+ConditionSimple "*" --> "1" Variable
+Action "*" --> "1" TypeAction
+Action "*" --> "0..1" Actionneur : cible
+Action "*" --> "0..1" DefinitionCommande
+Derogation "*" --> "1" Actionneur
+RegleBuilder ..> IConfigurationReader : contrôle I4, I5
+Condition ..> ContexteEvaluation
+
+note right of Condition
+  <<Composite>>
+  Composant : Condition
+  Composite : ConditionComposee (ET, OU : 2 enfants ou plus ;
+  NON : un seul enfant)
+  Feuille : ConditionSimple
+  Logique à trois valeurs (Kleene) :
+  FAUX ET INDETERMINE = FAUX ;
+  VRAI OU INDETERMINE = VRAI.
+end note
+
+note bottom of RegleBuilder
+  <<Builder>>
+  construire() refuse une règle invalide
+  (invariants I4, I5) et renvoie la liste
+  des erreurs : aucune Regle à moitié
+  construite n'existe.
+end note
+
+note bottom of Derogation
+  utilisateurId plutôt qu'un lien vers
+  Utilisateur : Regles ne dépend pas
+  d'Administration.
+end note
+@enduml
