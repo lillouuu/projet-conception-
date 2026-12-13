@@ -1,50 +1,50 @@
-@startuml uc_irrigation
-title Cas d'utilisation - Irrigation agricole
+@startuml uc_generique
+title Cas d'utilisation - Plateforme générique (noyau)
 left to right direction
 skinparam actorStyle awesome
 skinparam packageStyle rectangle
 
-actor "Utilisateur final\n(Ouvrier agricole)" as UF
-actor "Administrateur\n(Responsable technique agricole)" as Admin
-actor "Opérateur de site\n(Exploitant agricole)" as Op
+actor "Administrateur" as Admin
+actor "Opérateur de site" as Op
+actor "Utilisateur final" as UF
 
-actor "Service météo" as Meteo
-actor "Pluviomètre" as Pluvio
-actor "Sonde d'humidité\ndu sol" as Sonde
-actor "Électrovanne / Pompe" as Vanne
-actor "Canal de notification\n(SMS / Push)" as Canal
+actor "Horloge" as Horl
+actor "Capteur" as Capt
+actor "Actionneur" as Act
+actor "Source de données\nexterne" as Src
+actor "Canal de notification" as Canal
 
-rectangle "Plateforme de gestion de l'irrigation agricole" {
-
-  package "Utilisation" {
-    usecase "Définir le budget d'eau" as UC_Budget
-    usecase "Forcer manuellement\nl'ouverture d'une vanne" as UC_Forcer
-    usecase "Consulter les mesures\net l'historique d'irrigation" as UC_Hist
-    usecase "Définir le planning\ndes récoltes" as UC_Planning
-  }
+rectangle "Plateforme générique de supervision et d'automatisation" {
 
   package "Administration" {
-    usecase "Ajouter un type d'action\nou un canal d'alerte (SMS, push)" as UC_Canal
     usecase "Gérer les organisations\net les utilisateurs" as UC_Org
-    usecase "Définir les types de capteurs\n(humidité sol, pluie, tensiomètre)" as UC_TCap
-    usecase "Définir les types d'actionneurs\n(électrovanne, pompe, fertirrigateur)" as UC_TAct
-    usecase "Brancher un module de protocole\n(LoRaWAN, Modbus RTU)" as UC_Proto
-    usecase "Brancher l'API météo" as UC_API
+    usecase "Définir un type de capteur" as UC_TCap
+    usecase "Définir un type d'actionneur" as UC_TAct
+    usecase "Brancher un module\nde protocole" as UC_Proto
+    usecase "Brancher une source externe" as UC_Src
+    usecase "Ajouter un type d'action\nou un canal d'alerte" as UC_Canal
+  }
+
+  package "Configuration du site" {
+    usecase "Définir la structure d'un site" as UC_Site
+    usecase "Enregistrer un équipement" as UC_Enreg
+    usecase "Créer une règle d'automatisation" as UC_Regle
+    usecase "Définir plages horaires\net priorités" as UC_Plages
+    usecase "Définir des seuils d'alerte" as UC_Seuils
+  }
+
+  package "Saisies de l'utilisateur" {
+    usecase "Définir un calendrier d'occupation" as UC_Cal
+    usecase "Définir un quota de consommation" as UC_Quota
+    usecase "Déroger manuellement\nà une règle" as UC_Derog
   }
 
   package "Surveillance et pilotage" {
-    usecase "Récupérer les prévisions\nde pluie" as UC_Prev
-    usecase "Déclencher l'irrigation\nd'un secteur" as UC_Decl
-    usecase "Collecter l'humidité\ndu sol et la pluie" as UC_Coll
-    usecase "Envoyer les ordres\nd'ouverture / d'arrêt" as UC_Ordres
-  }
-
-  package "Configuration de l'exploitation" {
-    usecase "Enregistrer les sondes,\npompes et électrovannes" as UC_Enreg
-    usecase "Définir plages horaires\net priorités" as UC_Plages
-    usecase "Définir les seuils d'alerte\n(humidité critique, cuve)" as UC_Seuils
-    usecase "Définir les parcelles\net secteurs d'irrigation" as UC_Parcelles
-    usecase "Créer une règle d'irrigation" as UC_Regle
+    usecase "Collecter les mesures" as UC_Coll
+    usecase "Consulter les mesures\net l'historique" as UC_Hist
+    usecase "Récupérer les données\nexternes" as UC_Ext
+    usecase "Évaluer les règles\net déclencher les actions" as UC_Eval
+    usecase "Envoyer un ordre\nà un actionneur" as UC_Ordre
   }
 
   package "Alertes" {
@@ -54,44 +54,48 @@ rectangle "Plateforme de gestion de l'irrigation agricole" {
   }
 }
 
-' Utilisateur final
-UF --> UC_Budget
-UF --> UC_Forcer
-UF --> UC_Hist
-UF --> UC_Planning
-UF --> UC_Rec
-
 ' Administrateur
-Admin --> UC_Canal
 Admin --> UC_Org
 Admin --> UC_TCap
 Admin --> UC_TAct
 Admin --> UC_Proto
-Admin --> UC_API
+Admin --> UC_Src
+Admin --> UC_Canal
 
 ' Opérateur de site
+Op --> UC_Site
 Op --> UC_Enreg
+Op --> UC_Regle
 Op --> UC_Plages
 Op --> UC_Seuils
-Op --> UC_Parcelles
-Op --> UC_Regle
 Op --> UC_Hist
 Op --> UC_Rec
 Op --> UC_Acq
 
-' Acteurs secondaires (capteurs -> cas, cas -> actionneur / services)
-Pluvio --> UC_Coll
-Sonde --> UC_Coll
-UC_Ordres --> Vanne
-UC_Prev --> Meteo
+' Utilisateur final
+UF --> UC_Cal
+UF --> UC_Quota
+UF --> UC_Derog
+UF --> UC_Hist
+UF --> UC_Rec
+
+' Acteurs secondaires
+Horl --> UC_Eval
+Capt --> UC_Coll
+UC_Ordre --> Act
+UC_Ext --> Src
 UC_Diff --> Canal
 
 ' Relations entre cas d'utilisation
-UC_Forcer ..> UC_Decl : <<extend>>
-UC_Prev ..> UC_Decl : <<extend>>
-UC_Decl ..> UC_Coll : <<include>>
-UC_Decl ..> UC_Ordres : <<include>>
-UC_Diff ..> UC_Coll : <<extend>>
+UC_Eval ..> UC_Ordre : <<include>>
+UC_Derog ..> UC_Ordre : <<include>>
+UC_Ext ..> UC_Eval : <<extend>>
 UC_Plages ..> UC_Regle : <<extend>>
+UC_Diff ..> UC_Coll : <<extend>>
+UC_Diff ..> UC_Ordre : <<extend>>
 
+note bottom of UC_Eval
+  Déclenché par l'arrivée d'une mesure
+  ou par l'Horloge au début d'une plage horaire.
+end note
 @enduml

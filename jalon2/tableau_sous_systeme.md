@@ -6,14 +6,14 @@ Le noyau est découpé en huit sous-systèmes, chacun avec une seule responsabil
 
 | Sous-système | Responsabilité | Cas d'utilisation couverts | Dépend de |
 |---|---|---|---|
-| Administration | Gère les organisations, les utilisateurs, les rôles et l'activation des modules pour chaque organisation | Gérer les organisations et les utilisateurs | Metamodele |
+| Administration | Gère les organisations, les utilisateurs, les rôles et l'activation des modules pour chaque organisation | Gérer les organisations et les utilisateurs | Metamodele, Sites |
 | Metamodele | Décrit les types de capteurs, d'actionneurs et de niveaux de site, avec leurs grandeurs, unités et commandes | Définir un type de capteur ; Définir un type d'actionneur | — (aucun) |
 | Sites | Porte la hiérarchie des lieux, de profondeur libre, et y rattache les équipements | Définir la structure d'un site ; Enregistrer un équipement | Metamodele |
 | Mesures | Reçoit, valide, stocke et restitue les mesures | Collecter les mesures ; Consulter les mesures et l'historique | Metamodele, Sites |
-| Contexte | Rassemble ce que les règles lisent et qui ne vient pas d'un capteur : données externes, calendrier, quota | Récupérer les données externes ; Définir un calendrier d'occupation ; Définir un quota de consommation | Metamodele, Mesures |
+| Contexte | Rassemble ce que les règles lisent et qui ne vient pas d'un capteur : données externes, calendrier, quota | Récupérer les données externes ; Définir un calendrier d'occupation ; Définir un quota de consommation | Metamodele, Sites, Mesures, Administration |
 | Regles | Contient les règles, leurs plages horaires, leurs priorités et les dérogations | Créer une règle d'automatisation ; Définir plages horaires et priorités ; Déroger manuellement à une règle | Metamodele, Sites, Contexte |
-| Execution | Moteur central : évalue les règles, tranche les conflits, envoie les ordres | Évaluer les règles et déclencher les actions ; Envoyer un ordre à un actionneur | Regles, Contexte, Sites |
-| Alertes | Gère les seuils, le cycle de vie d'une alerte, sa diffusion et son acquittement | Définir des seuils d'alerte ; Déclencher et diffuser une alerte ; Acquitter une alerte ; Recevoir les alertes | Contexte, Metamodele |
+| Execution | Moteur central : évalue les règles, tranche les conflits, envoie les ordres | Évaluer les règles et déclencher les actions ; Envoyer un ordre à un actionneur | Regles, Contexte, Sites, Metamodele, Mesures, Administration |
+| Alertes | Gère les seuils, le cycle de vie d'une alerte, sa diffusion et son acquittement | Définir des seuils d'alerte ; Déclencher et diffuser une alerte ; Acquitter une alerte ; Recevoir les alertes | Contexte, Metamodele, Mesures, Administration |
 
 ### 3.2 Paquetages d'extension (hors noyau)
 
@@ -33,6 +33,7 @@ Le noyau est découpé en huit sous-systèmes, chacun avec une seule responsabil
 ### 3.4 Règles de dépendance
 
 1. **Le noyau ne dépend d'aucune extension.** Les extensions dépendent du noyau, jamais l'inverse.
-2. **Pas de cycle entre sous-systèmes.** Mesures ne dépend ni d'Execution ni d'Alertes.
+2. **Pas de cycle entre sous-systèmes.** Mesures ne dépend ni d'Execution ni d'Alertes : l'événement MesureRecue (IBusEvenements) remplace l'appel direct.
 3. **Metamodele ne dépend de rien.** Tous les autres sous-systèmes le lisent.
 4. **Les configurations utilisent le métamodèle** sans le modifier : ajouter un domaine, c'est ajouter une configuration.
+5. **Les dépendances passent par des interfaces** (IConfigurationReader, IMesureReader, IContexteReader, IBusEvenements, IAutorisation, IRegistreModules) plutôt que par des classes concrètes.

@@ -7,6 +7,7 @@ skinparam packageStyle rectangle
 actor "Utilisateur final\n(Ouvrier agricole)" as UF
 actor "Administrateur\n(Responsable technique agricole)" as Admin
 actor "Opérateur de site\n(Exploitant agricole)" as Op
+actor "Horloge\n(début de plage d'irrigation)" as Horl
 
 actor "Service météo" as Meteo
 actor "Pluviomètre" as Pluvio
@@ -69,6 +70,9 @@ Admin --> UC_TAct
 Admin --> UC_Proto
 Admin --> UC_API
 
+' Horloge (début d'une plage horaire)
+Horl --> UC_Decl
+
 ' Opérateur de site
 Op --> UC_Enreg
 Op --> UC_Plages
@@ -87,11 +91,11 @@ UC_Prev --> Meteo
 UC_Diff --> Canal
 
 ' Relations entre cas d'utilisation
-UC_Forcer ..> UC_Decl : <<extend>>
+UC_Forcer ..> UC_Ordres : <<include>>
 UC_Prev ..> UC_Decl : <<extend>>
-UC_Decl ..> UC_Coll : <<include>>
 UC_Decl ..> UC_Ordres : <<include>>
 UC_Diff ..> UC_Coll : <<extend>>
+UC_Diff ..> UC_Ordres : <<extend>>
 UC_Plages ..> UC_Regle : <<extend>>
 
 @enduml

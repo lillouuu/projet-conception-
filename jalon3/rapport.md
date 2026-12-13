@@ -114,11 +114,11 @@ Chaque séquence raffine un DSS de l'étape 4 : mêmes acteurs, mais les message
 
 Il y a quatre points d'extension, un par interface définie par le noyau. Chacun a un contrat, un cycle de vie commun et des exemples dans les deux domaines.
 
-| Point | Interface | Contrat (préconditions → postconditions) | Utilisé par | Irrigation | Bâtiment universitaire |
+| Point | Interface | Contrat (préconditions → postconditions) | Utilisé par | Irrigation | Bâtiment domotique |
 |---|---|---|---|---|---|
 | Protocoles | IProtocole : `envoyer(commande, parametres)`, `etat()` | La commande existe dans le type de l'équipement → l'ordre est acquitté ou une erreur typée est renvoyée ; jamais d'exception brute | Execution | LoRaWAN, Modbus RTU | KNX, Modbus TCP |
 | Sources externes | ISourceExterne : `lire(cle) : DonneeExterne` | Retourne une valeur horodatée avec sa validité → ne bloque pas au-delà d'un délai ; erreur typée si indisponible | Contexte | Prévision de pluie, tarif de l'eau | Tarif de l'électricité, calendrier |
-| Actions | IAction : `executer(ctx, parametres)` | Paramètres déjà contrôlés contre DefinitionCommande → renvoie un résultat (OK, ECHEC) | Execution | Ouvrir une vanne pendant 20 min | Régler une consigne |
+| Actions | IAction : `executer(ctx, parametres)` | Paramètres déjà contrôlés contre DefinitionCommande → renvoie un résultat (OK, ECHEC) | Execution | Appeler un webhook d'un système tiers | Publier un message sur une messagerie interne |
 | Canaux d'alerte | ICanalAlerte : `envoyer(notification) : ResultatEnvoi` | Destinataire valide → résultat OK ou ECHEC, sans effet de bord | Alertes | SMS, push | E-mail, Telegram |
 
 **Cycle de vie commun d'un module (figure 22) :** déposer la fabrique, vérifier le contrat, configurer pour une organisation, tester la connexion, activer, apparaître dans le catalogue de l'organisation. Un module non conforme est rejeté ; un test de connexion en échec refuse l'activation.
@@ -205,11 +205,11 @@ _Énoncé du changement (semaine 5) : à compléter._
 Les figures sont numérotées à la suite de l'étape 4 (figures 1 à 13).
 
 ### 10.1 Diagrammes de classes de conception
-- **Figure 14** — Metamodele et Sites (Type Object, Composite) : `j3_classes_1_metamodele_sites.puml`
-- **Figure 15** — Mesures et Contexte (Observer, Strategy) : `j3_classes_2_mesures_contexte.puml`
-- **Figure 16** — Regles (Composite, Builder) : `j3_classes_3_regles.puml`
-- **Figure 17** — Execution et points d'extension (Strategy, Command, Observer, Adapter) : `j3_classes_4_execution.puml`
-- **Figure 18** — Alertes et Administration (State, Factory Method) : `j3_classes_5_alertes_administration.puml`
+- **Figure 14** — Metamodele et Sites (Type Object, Composite) : `meta_modele_sites.puml`
+- **Figure 15** — Mesures et Contexte (Observer, Strategy) : `mesures.puml`
+- **Figure 16** — Regles (Composite, Builder) : `classes_regles.puml`
+- **Figure 17** — Execution et points d'extension (Strategy, Command, Observer, Adapter) : `execution.puml`
+- **Figure 18** — Alertes et Administration (State, Factory Method) : `alertes_administration.puml`
 
 ![Figure 14](j3_classes_1_metamodele_sites.png)
 ![Figure 15](j3_classes_2_mesures_contexte.png)
@@ -218,7 +218,7 @@ Les figures sont numérotées à la suite de l'étape 4 (figures 1 à 13).
 ![Figure 18](j3_classes_5_alertes_administration.png)
 
 ### 10.2 Diagrammes de séquence de conception
-Source : `j3_sequences.puml`
+Source : `sequences.puml`
 
 - **Figure 19** — Cycle d'automatisation (Observer, Strategy, Command, Adapter)
 - **Figure 20** — Alerte : déclencher, diffuser, acquitter (Observer, State)

@@ -7,6 +7,7 @@ skinparam packageStyle rectangle
 actor "Administrateur\n(Gestionnaire de parc immobilier)" as Admin
 actor "Opérateur de site\n(Responsable énergie)" as Op
 actor "Utilisateur final\n(Occupant)" as UF
+actor "Horloge\n(début de plage de chauffage)" as Horl
 
 actor "API météo" as Meteo
 actor "API calendrier" as Cal
@@ -67,6 +68,9 @@ Admin --> UC_TAct
 Admin --> UC_Proto
 Admin --> UC_Src
 
+' Horloge (début d'une plage horaire)
+Horl --> UC_Reg
+
 ' Opérateur de site
 Op --> UC_Enreg
 Op --> UC_Plages
@@ -97,11 +101,11 @@ UC_Ext --> Tarifs
 UC_Diff --> Canal
 
 ' Relations entre cas d'utilisation
-UC_Forcer ..> UC_Reg : <<extend>>
+UC_Forcer ..> UC_Ordres : <<include>>
 UC_Ext ..> UC_Reg : <<extend>>
-UC_Reg ..> UC_Coll : <<include>>
 UC_Reg ..> UC_Ordres : <<include>>
 UC_Diff ..> UC_Coll : <<extend>>
+UC_Diff ..> UC_Ordres : <<extend>>
 UC_Plages ..> UC_Regle : <<extend>>
 
 @enduml

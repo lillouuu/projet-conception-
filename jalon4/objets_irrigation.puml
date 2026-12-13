@@ -1,0 +1,283 @@
+@startuml fig24_objets_irrigation
+' =====================================================================
+' Mêmes classes du métamodèle, seules les données changent : c'est la
+' preuve de la généricité.
+' Figure 24 — Diagramme d'objets : configuration « Irrigation ».
+' Classes et attributs repris de jalon3/ (figures 14 à 18).
+' =====================================================================
+title Figure 24 — Diagramme d'objets : configuration « Irrigation »
+skinparam objectAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Organisation et modules activés" {
+' ---------- Administration ----------
+object "irr : Organisation" as org {
+  id = "ORG-IRR"
+  nom = "Exploitation agricole bio"
+}
+object "actLora : ActivationModule" as actLora {
+  cleModule = "lorawan"
+  parametres = {passerelle: "GW-01"}
+  etat = ACTIVE
+}
+object "actMeteo : ActivationModule" as actMeteo {
+  cleModule = "meteo"
+  parametres = {zone: "Béja"}
+  etat = ACTIVE
+}
+object "actSms : ActivationModule" as actSms {
+  cleModule = "sms"
+  parametres = {expediteur: "IRRIG"}
+  etat = ACTIVE
+}
+
+}
+
+package "Modèle : types, unités et niveaux (données de configuration)" {
+' ---------- Metamodele (le « modèle » de l'exploitation) ----------
+object "cfgIrr : Configuration" as cfg {
+  id = "CFG-IRR"
+  version = 1
+  statut = ACTIVE
+  critereArbitrage = PLUS_RESTRICTIVE
+  dureeConservation = 2 ans
+}
+object "nExpl : NiveauSite" as nExpl {
+  nom = "Exploitation"
+}
+object "nParc : NiveauSite" as nParc {
+  nom = "Parcelle"
+}
+object "nSect : NiveauSite" as nSect {
+  nom = "Secteur"
+}
+object "pct : Unite" as uPct {
+  symbole = "%"
+  libelle = "pourcentage"
+}
+object "min : Unite" as uMin {
+  symbole = "min"
+  libelle = "minute"
+}
+object "tSonde : TypeEquipement" as tSonde {
+  nom = "Sonde d'humidité du sol"
+  nature = CAPTEUR
+  cleProtocole = "lorawan"
+}
+object "gHum : DefinitionGrandeur" as gHum {
+  nom = "humidite"
+  typeValeur = NOMBRE
+  min = 0
+  max = 100
+}
+object "tCuve : TypeEquipement" as tCuve {
+  nom = "Capteur de niveau de cuve"
+  nature = CAPTEUR
+  cleProtocole = "lorawan"
+}
+object "gNiv : DefinitionGrandeur" as gNiv {
+  nom = "niveau"
+  typeValeur = NOMBRE
+  min = 0
+  max = 100
+}
+object "tVanne : TypeEquipement" as tVanne {
+  nom = "Électrovanne"
+  nature = ACTIONNEUR
+  cleProtocole = "lorawan"
+}
+object "cOuvrir : DefinitionCommande" as cOuvrir {
+  nom = "Ouvrir"
+}
+object "pDuree : DefinitionParametre" as pDuree {
+  nom = "duree"
+  typeValeur = NOMBRE
+  obligatoire = true
+  valeurParDefaut = 10
+}
+object "taCmd : TypeAction" as taCmd {
+  nom = "Commander un actionneur"
+  cleModule = "—"
+}
+
+}
+
+package "Instances : sites, équipements, mesures" {
+' ---------- Sites (instances) ----------
+object "expl1 : Site" as sExpl {
+  id = "S-1"
+  nom = "Exploitation 1"
+}
+object "parc3 : Site" as sParc {
+  id = "S-1.3"
+  nom = "Parcelle 3"
+}
+object "sectA : Site" as sSect {
+  id = "S-1.3.A"
+  nom = "Secteur A"
+}
+object "sonde42 : Capteur" as cap {
+  id = "HS-42"
+  adresse = "lora:0042"
+  statut = EN_LIGNE
+}
+object "cuve01 : Capteur" as cuve {
+  id = "NC-01"
+  adresse = "lora:0101"
+  statut = EN_LIGNE
+}
+object "vanne12 : Actionneur" as act {
+  id = "EV-12"
+  adresse = "lora:0012"
+  statut = EN_LIGNE
+}
+
+' ---------- Mesures (instance) ----------
+object "m1 : Mesure" as mes {
+  valeur = 27
+  horodatage = 2026-07-14 05:50
+}
+
+}
+
+package "Modèle : variables, règle et seuil (données de configuration)" {
+' ---------- Contexte ----------
+object "moyenne : Moyenne" as fMoy
+object "derniere : Derniere" as fDer
+object "vHum : VariableMesure" as vHum {
+  nom = "humidite_parcelle"
+  typeValeur = NOMBRE
+  fenetre = 30 min
+}
+object "vCuve : VariableMesure" as vCuve {
+  nom = "niveau_cuve"
+  typeValeur = NOMBRE
+  fenetre = 10 min
+}
+object "vPluie : VariableExterne" as vExt {
+  nom = "pluie_prevue_24h"
+  typeValeur = NOMBRE
+  cle = "pluie_24h"
+  validiteMax = 6 h
+}
+object "srcMeteo : SourceExterne" as src {
+  cleModule = "meteo"
+  periodicite = 1 h
+}
+
+' ---------- Regles ----------
+object "r1 : Regle" as regle {
+  id = "R-1"
+  nom = "Irriguer si sol sec et pas de pluie"
+  priorite = 1
+  active = true
+}
+object "nuit : PlageHoraire" as plage {
+  jours = tous
+  debut = 22:00
+  fin = 06:00
+}
+object "et : ConditionComposee" as cComp {
+  operateur = ET
+}
+object "solSec : ConditionSimple" as cS1 {
+  operateur = INF
+  seuil = 30
+  dureeMaintien = 0
+}
+object "pasDePluie : ConditionSimple" as cS2 {
+  operateur = EGAL
+  seuil = 0
+  dureeMaintien = 0
+}
+object "ouvrir20 : Action" as action {
+  parametres = {duree: 20}
+}
+
+' ---------- Alertes ----------
+object "cuveBasse : SeuilAlerte" as seuil {
+  operateur = INF
+  valeur = 10
+  dureeMaintien = 5 min
+  destinataires = ["exploitant"]
+}
+object "smsExploitant : CanalNotification" as canal {
+  nom = "SMS exploitant"
+  cleModule = "sms"
+  parametres = {numero: "+216 XX XXX XXX"}
+}
+
+}
+
+' ================= Liens =================
+org --> cfg : configurationActive
+org *-- actLora
+org *-- actMeteo
+org *-- actSms
+org *-- sExpl
+
+cfg *-- nExpl
+cfg *-- nParc
+cfg *-- nSect
+cfg *-- uPct
+cfg *-- uMin
+cfg *-- tSonde
+cfg *-- tCuve
+cfg *-- tVanne
+cfg *-- taCmd
+nParc --> nExpl : parentsAutorises
+nSect --> nParc : parentsAutorises
+
+tSonde *-- gHum : mesure
+tCuve *-- gNiv : mesure
+tVanne *-- cOuvrir : accepte
+cOuvrir *-- pDuree
+gHum --> uPct
+gNiv --> uPct
+pDuree --> uMin
+
+sExpl --> nExpl : niveau
+sParc --> nParc : niveau
+sSect --> nSect : niveau
+sExpl o-- sParc : enfants
+sParc o-- sSect : enfants
+sExpl o-- cuve : enfants
+sParc o-- cap : enfants
+sSect o-- act : enfants
+cap --> tSonde : type
+cuve --> tCuve : type
+act --> tVanne : type
+
+mes --> cap
+mes --> gHum
+
+vHum --> gHum
+vHum --> sParc : périmètre
+vHum --> fMoy : fonction
+vCuve --> gNiv
+vCuve --> sExpl : périmètre
+vCuve --> fDer : fonction
+vExt --> src
+src ..> actMeteo : cleModule
+
+regle --> sParc : siteCible
+regle *-- plage
+regle *-- cComp
+cComp o-- cS1 : enfants
+cComp o-- cS2 : enfants
+cS1 --> vHum
+cS2 --> vExt
+regle *-- action
+action --> taCmd
+action --> act : cible
+action --> cOuvrir
+
+seuil --> vCuve
+seuil --> canal
+canal ..> actSms : cleModule
+
+note top of regle
+  « humidité < 30 % ET pluie prévue = 0
+    → Ouvrir(20 min) », de 22 h à 6 h
+end note
+@enduml

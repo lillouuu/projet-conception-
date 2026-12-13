@@ -129,7 +129,7 @@ Ce tableau donne le contenu du noyau générique : capteurs et actionneurs décr
  
 ## 7. Acteurs
  
-Neuf acteurs sont retenus : trois humains et six systèmes ou équipements. Ce sont des rôles : une même personne peut en cumuler plusieurs.
+Huit acteurs sont retenus : trois humains et cinq systèmes ou équipements. Ce sont des rôles : une même personne peut en cumuler plusieurs.
  
 | Acteur | Type | Objectif | Irrigation | Bâtiment domotique |
 |---|---|---|---|---|

@@ -50,10 +50,10 @@ package "Configurations" {
 }
 
 ' ===== Qui fournit quelle interface =====
-Metamodele -- ICR
-Mesures -- IMR
-Contexte -- ICtx
-Administration -- IAut
+Metamodele -- ICR : fournit
+Mesures -- IMR : fournit
+Contexte -- ICtx : fournit
+Administration -- IAut : fournit
 
 ' ===== Qui utilise quelle interface (dépendances du noyau, sans cycle) =====
 Administration ..> ICR
@@ -90,5 +90,13 @@ ExtAct ..> ICan : <<réalise>>
 ' ===== Les configurations sont des données décrites avec le métamodèle =====
 CfgIrr ..> ICR
 CfgBat ..> ICR
+
+legend right
+  |= Notation |= Signification |
+  | trait plein vers ○ (« fournit ») | le paquetage **fournit** l'interface |
+  | flèche pointillée vers ○ | le paquetage **utilise** l'interface |
+  | flèche pointillée « réalise » | l'extension **réalise** un point d'extension du noyau |
+  | flèche pointillée vers un paquetage | dépendance directe |
+endlegend
 
 @enduml

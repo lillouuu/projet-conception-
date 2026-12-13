@@ -1,0 +1,126 @@
+@startuml fig26_composants
+' =====================================================================
+' Figure 26 — Diagramme de composants : noyau et plugins.
+' Interfaces fournies et requises reprises exactement de
+' jalon3/paquetages.puml (aucune interface nouvelle).
+' =====================================================================
+title Figure 26 — Diagramme de composants : noyau et plugins
+skinparam componentStyle uml2
+skinparam nodesep 90
+skinparam ranksep 70
+skinparam packageStyle rectangle
+
+package "Noyau" <<noyau>> {
+  component "Administration" as Administration
+  component "Metamodele" as Metamodele
+  component "Sites" as Sites
+  component "Mesures" as Mesures
+  component "Contexte" as Contexte
+  component "Regles" as Regles
+  component "Execution" as Execution
+  component "Alertes" as Alertes
+
+  ' Interfaces fournies par les composants du noyau
+  () "IConfigurationReader" as ICR
+  () "IMesureReader" as IMR
+  () "IBusEvenements" as IBus
+  () "IContexteReader" as ICtx
+  () "IAutorisation" as IAut
+  () "IRegistreModules" as IReg
+
+  ' Points d'extension : définis par le noyau, fournis par les plugins
+  () "IProtocole" as IProto
+  () "ISourceExterne" as ISrc
+  () "IAction" as IAct
+  () "ICanalAlerte" as ICan
+  ISrc -[hidden]right- ICan
+}
+
+package "Plugins (extensions)" <<extension>> as Plugins {
+  package "Protocoles" as PProto {
+    component "ModuleLoRaWAN" as MLora
+    component "ModuleKNX" as MKnx
+    component "ModuleModbus" as MModbus
+  }
+  package "SourcesExternes" {
+    component "ModuleMeteo" as MMeteo
+    component "ModuleTarifs" as MTarifs
+  }
+  package "ActionsEtCanaux" {
+    component "ModuleSMS" as MSms
+    component "ModuleEmail" as MEmail
+    component "ModuleTelegram" as MTelegram
+  }
+}
+
+' ===== Interfaces fournies (lollipop) =====
+Metamodele -- ICR
+Mesures -down- IMR
+Mesures -right- IBus
+Contexte -left- ICtx
+Administration -down- IAut
+Administration -right- IReg
+
+' ===== Interfaces requises (socket), selon jalon3/paquetages.puml =====
+Sites --( ICR
+Mesures --( ICR
+Contexte --( ICR
+Regles --( ICR
+Execution --( ICR
+Alertes --( ICR
+
+Contexte --( IMR
+Contexte --( IReg
+Contexte -up-( ISrc
+Regles --( ICtx
+Execution --( ICtx
+Execution --( IBus
+Execution --( IAut
+Execution --( IReg
+Execution -up-( IProto
+Execution -up-( IAct
+Alertes --( ICtx
+Alertes --( IBus
+Alertes --( IAut
+Alertes --( IReg
+Alertes -right-( ICan
+
+' ===== Dépendances directes sans interface dédiée (jalon3/paquetages.puml) =====
+Administration ..> Metamodele : <<use>>
+Administration ..> Sites : <<use>>
+Mesures ..> Sites : <<use>>
+Contexte ..> Sites : <<use>>
+Regles ..> Sites : <<use>>
+Regles ..> Contexte : <<use>>
+Execution ..> Regles : <<use>>
+Execution ..> Sites : <<use>>
+
+' ===== Les plugins fournissent les points d'extension =====
+MLora -- IProto
+MKnx -- IProto
+MModbus -- IProto
+MMeteo -- ISrc
+MTarifs -- ISrc
+MSms -- ICan
+MEmail -- ICan
+MTelegram -- ICan
+
+' Les plugins dépendent du noyau, jamais l'inverse
+Plugins ..> Administration : <<use>>\nFabriqueModule (dépôt)
+PProto ..> Mesures : <<use>>\ntransmet les mesures
+
+note bottom of IAct
+  Aucun module d'action concret dans les
+  configurations Irrigation et Bâtiment :
+  le point d'extension reste disponible.
+end note
+
+legend right
+  |= Notation |= Signification |
+  | composant —○ interface | le composant **fournit** l'interface (lollipop) |
+  | composant —( interface | le composant **requiert** l'interface (socket) |
+  | flèche pointillée «use» | dépendance directe, sans interface dédiée |
+  | plugin —○ point d'extension | le plugin **réalise** une interface définie par le noyau |
+  | | Aucune flèche ne part du noyau vers un plugin. |
+endlegend
+@enduml

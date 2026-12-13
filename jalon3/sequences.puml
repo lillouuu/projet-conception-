@@ -1,0 +1,235 @@
+' =====================================================================
+' J3 — Diagrammes de séquence de conception (figures 19 à 23).
+' Chacun raffine un DSS de l'étape 4 : mêmes acteurs, mais les
+' messages passent entre les classes du noyau.
+' =====================================================================
+
+' ---------------------------------------------------------------------
+@startuml seq19_cycle_automatisation
+title Figure 19 — Cycle d'automatisation (raffine le DSS 4 : Observer, Strategy, Command, Adapter)
+autonumber
+
+participant "ModuleLoRaWAN\n(Adapter)" as Mod
+participant "ServiceMesures" as SM
+participant "IBusEvenements" as Bus
+participant "MoteurRegles" as M
+participant "RepertoireRegles" as Rep
+participant "Regle" as R
+participant "IContexteReader" as Ctx
+participant "ArbitreConflits" as A
+participant "PolitiqueArbitrage\n(Strategy)" as Pol
+participant "Dispatcher" as D
+participant "IRegistreModules" as Reg
+participant "OrdreCommande\n(Command)" as O
+participant "IProtocole" as P
+
+Mod -> SM : enregistrer(mesureBrute)
+SM -> SM : DefinitionGrandeur.accepte(valeur)
+alt mesure invalide
+  SM -> SM : rejeter, journaliser l'erreur
+else mesure valide
+  SM -> SM : stocker la Mesure
+  SM -> Bus : publier(MesureRecue)
+  Bus -> M : surEvenement(MesureRecue)
+  M -> Rep : reglesApplicables(site, instant)
+  Rep --> M : règles actives dans leur plage horaire
+  loop pour chaque règle applicable
+    M -> R : evaluer(ctx)
+    R -> Ctx : valeur(variable, instant)
+    Ctx --> R : ValeurHorodatee
+    alt résultat INDETERMINE (donnée périmée, RG8)
+      M -> M : Declenchement SUSPENDU
+    else résultat VRAI
+      M -> M : créer un OrdreCommande candidat (origine REGLE)
+    else résultat FAUX
+      M -> M : Declenchement ECARTE
+    end
+  end
+  M -> A : arbitrer(candidats)
+  A -> Rep : derogationActive(actionneur, instant)
+  A -> A : écarter les candidats bloqués par une dérogation\npuis garder la priorité la plus haute
+  opt égalité de priorité
+    A -> Pol : departager(egaux)
+    Pol --> A : ordre retenu
+  end
+  A --> M : ordres retenus
+  loop pour chaque ordre retenu
+    M -> D : envoyer(ordre)
+    D -> Reg : protocole(cleProtocole)
+    Reg --> D : IProtocole (module activé, RG7)
+    D -> O : executer(protocole)
+    O -> P : envoyer(commande, parametres)
+    P -> Mod : traduire en trames LoRaWAN
+    alt acquittement reçu
+      P --> O : OK
+      O --> D : statut ACQUITTE
+    else échec ou délai dépassé
+      P --> O : ECHEC
+      O --> D : statut ECHEC
+      D -> Bus : publier(OrdreEchoue)
+    end
+  end
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml seq20_alerte
+title Figure 20 — Alerte : déclencher, diffuser, acquitter (raffine le DSS 5 : Observer, State)
+autonumber
+
+participant "IBusEvenements" as Bus
+participant "ServiceAlertes" as SA
+participant "SeuilAlerte" as S
+participant "Alerte" as AL
+participant "EtatAlerte\n(State)" as E
+participant "DiffuseurAlertes" as Df
+participant "IRegistreModules" as Reg
+participant "ICanalAlerte\ncanal 1" as C1
+participant "ICanalAlerte\ncanal 2" as C2
+participant "IAutorisation" as Aut
+actor "Opérateur de site" as Op
+
+Bus -> SA : surEvenement(MesureRecue, OrdreEchoue ou EquipementHorsLigne)
+alt MesureRecue
+  SA -> S : franchi(ctx)
+  S --> SA : vrai si maintenu pendant dureeMaintien
+end
+alt seuil non franchi
+  SA -> SA : aucune action
+else seuil franchi ou événement système
+  SA -> AL : créer (état Active)
+  SA -> Df : diffuser(alerte)
+  loop pour chaque destinataire
+    Df -> Reg : canal(cle du canal 1)
+    Df -> C1 : envoyer(notification)
+    alt échec canal 1
+      C1 --> Df : ECHEC (journalisé)
+      Df -> Reg : canal(cle du canal 2)
+      Df -> C2 : envoyer(notification)
+      C2 --> Df : OK
+    else succès
+      C1 --> Df : OK
+    end
+  end
+  Df -> AL : notifier()
+  AL -> E : notifier(a) [Active]
+  E -> AL : changerEtat(Notifiee)
+
+  Op -> SA : acquitter(alerteId, utilisateurId, commentaire)
+  SA -> Aut : peut(utilisateurId, ACQUITTER, site)
+  alt autorisé
+    SA -> AL : acquitter(utilisateurId, commentaire)
+    AL -> E : acquitter(a, u, c) [Notifiee]
+    E -> AL : changerEtat(Acquittee)
+    SA --> Op : alerte acquittée
+  else refusé ou déjà acquittée
+    SA --> Op : erreur(motif)
+  end
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml seq21_derogation
+title Figure 21 — Dérogation manuelle (raffine le DSS 6 : Command)
+autonumber
+
+actor "Utilisateur final" as U
+participant "ServiceDerogation" as SD
+participant "IAutorisation" as Aut
+participant "Derogation" as Dg
+participant "RepertoireRegles" as Rep
+participant "OrdreCommande\n(Command)" as O
+participant "Dispatcher" as D
+participant "IProtocole" as P
+
+U -> SD : deroger(utilisateurId, actionneur, commande, parametres, duree)
+SD -> Aut : peut(utilisateurId, DEROGER, site de l'actionneur)
+alt refusé (rôle, périmètre ou commande inconnue)
+  SD --> U : erreur(motif)
+else autorisé
+  SD -> Dg : créer(actionneur, commande, debut, fin)
+  SD -> Rep : enregistrerDerogation(derogation)
+  SD -> O : créer(origine = DEROGATION)
+  SD -> D : envoyer(ordre)
+  D -> O : executer(protocole)
+  O -> P : envoyer(commande, parametres)
+  P --> O : OK
+  SD --> U : dérogation active jusqu'à fin
+  note over Rep
+    Jusqu'à la fin, ArbitreConflits écarte les ordres
+    des règles pour cet actionneur (BLOQUE_PAR_DEROGATION)
+  end note
+  opt annulation anticipée
+    U -> SD : annuler(derogationId)
+    SD -> Dg : annuler()
+    SD --> U : reprise par les règles
+  end
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml seq22_brancher_module
+title Figure 22 — Brancher un module d'extension (raffine le DSS 7 : Factory Method, Adapter)
+autonumber
+
+actor "Administrateur" as Ad
+participant "RegistreModules" as Reg
+participant "FabriqueLoRaWAN\n(Factory Method)" as F
+participant "ActivationModule" as Act
+participant "ModuleLoRaWAN\n(Adapter)" as Mod
+
+Ad -> Reg : deposer(fabrique)
+Reg -> F : verifierContrat()
+alt contrat non conforme
+  Reg --> Ad : rejet(motif)
+else contrat conforme
+  Reg --> Ad : module disponible (paramètres requis)
+  Ad -> Reg : configurer(organisation, cle, parametres)
+  Reg -> Act : créer(cle, parametres, état EN_TEST)
+  Act -> F : instancier(parametres)
+  F -> F : creer(parametres)
+  F -> Mod : new
+  F --> Act : IProtocole
+  Act -> Mod : etat()
+  alt test de connexion en échec
+    Mod --> Act : HORS_LIGNE
+    Act --> Ad : activation refusée
+  else test réussi
+    Mod --> Act : CONNECTE
+    Ad -> Act : activer()
+    Act --> Ad : module disponible au catalogue de l'organisation (RG7)
+  end
+end
+@enduml
+
+' ---------------------------------------------------------------------
+@startuml seq23_creer_regle
+title Figure 23 — Créer une règle (raffine le DSS 3 : Builder, Composite)
+autonumber
+
+actor "Opérateur de site" as Op
+participant "RegleBuilder\n(Builder)" as B
+participant "IConfigurationReader" as Cfg
+participant "RepertoireRegles" as Rep
+
+Op -> B : surSite(site)
+Op -> B : siCondition(arbre de conditions)
+Op -> B : alors(action)
+Op -> B : plage(plageHoraire)
+Op -> B : priorite(p)
+Op -> B : construire()
+B -> Cfg : lire types, commandes, grandeurs
+B -> B : contrôler I4 (types et unités compatibles)\net I5 (commande et paramètres obligatoires)
+alt règle invalide
+  B --> Op : liste d'erreurs (aucune règle créée)
+else conflit potentiel (même cible, même priorité)
+  B --> Op : avertissement, choix d'une priorité
+  Op -> B : priorite(nouvelle priorité)
+  Op -> B : construire()
+  B -> Rep : sauver(regle)
+  Rep --> Op : règle active
+else règle valide
+  B -> Rep : sauver(regle)
+  Rep --> Op : règle active
+end
+@enduml

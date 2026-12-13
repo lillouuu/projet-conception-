@@ -1,0 +1,96 @@
+@startuml fig27_deploiement
+' =====================================================================
+' Figure 27 — Diagramme de déploiement.
+' Les artefacts « noyau » et « modules » correspondent aux composants
+' de la figure 26.
+' =====================================================================
+title Figure 27 — Diagramme de déploiement
+skinparam nodesep 60
+skinparam ranksep 60
+
+' ---------- Terrain ----------
+node "Équipements de terrain (irrigation)" <<device>> as TerrainIrr {
+  artifact "Sondes d'humidité,\ncapteur de niveau de cuve" as capIrr
+  artifact "Électrovannes" as actIrr
+}
+node "Équipements de terrain (bâtiment)" <<device>> as TerrainBat {
+  artifact "Capteurs de présence,\nsondes de température,\ncompteur d'énergie" as capBat
+  artifact "Thermostats" as actBat
+}
+
+node "Passerelle LoRaWAN" <<device>> as GwLora {
+  artifact "Tampon local\n(mode dégradé)" as bufLora
+}
+node "Passerelle KNX/IP" <<device>> as GwKnx {
+  artifact "Tampon local\n(mode dégradé)" as bufKnx
+}
+
+' ---------- Serveur ----------
+node "Serveur applicatif" <<server>> as Srv {
+  node "Environnement d'exécution" <<executionEnvironment>> as Env {
+    artifact "noyau\n(8 sous-systèmes)" as artNoyau
+    artifact "ModuleLoRaWAN" as artLora
+    artifact "ModuleKNX" as artKnx
+    artifact "ModuleModbus" as artModbus
+    artifact "ModuleMeteo" as artMeteo
+    artifact "ModuleTarifs" as artTarifs
+    artifact "ModuleSMS" as artSms
+    artifact "ModuleEmail" as artEmail
+    artifact "ModuleTelegram" as artTelegram
+  }
+}
+
+database "Base de configuration\n(relationnelle)" as DbCfg {
+  artifact "organisations, configurations,\nsites, équipements, règles,\nseuils, activations de modules" as dataCfg
+}
+database "Base de séries temporelles" as DbTs {
+  artifact "mesures, déclenchements,\nordres, alertes (historique)" as dataTs
+}
+
+' ---------- Clients ----------
+node "Poste client" <<device>> as PcWeb {
+  artifact "Navigateur web\n(tableau de bord)" as web
+}
+node "Smartphone" <<device>> as Mobile {
+  artifact "Application mobile" as app
+}
+
+' ---------- Services externes ----------
+cloud "Services externes" as Ext {
+  node "API météo" as ApiMeteo
+  node "API tarifs" as ApiTarifs
+  node "Passerelle SMS" as GwSms
+  node "Serveur e-mail" as Smtp
+}
+
+' ================= Liens =================
+TerrainIrr -- GwLora : LoRaWAN (radio)
+TerrainBat -- GwKnx : KNX TP (bus filaire)
+GwLora -- Srv : LoRaWAN sur IP\n(UDP, VPN)
+GwKnx -- Srv : KNXnet/IP\n(VPN)
+
+Srv -- DbCfg : SQL
+Srv -- DbTs : SQL
+
+PcWeb -- Srv : HTTPS
+Mobile -- Srv : HTTPS
+
+Srv -- ApiMeteo : HTTPS (REST)
+Srv -- ApiTarifs : HTTPS (REST)
+Srv -- GwSms : HTTPS (API SMS)
+Srv -- Smtp : SMTP (TLS)
+
+note right of GwLora
+  Mode dégradé : si la liaison avec le
+  serveur est coupée, la passerelle garde
+  les mesures dans son tampon avec leur
+  horodatage d'origine, puis les renvoie
+  à la reconnexion. Aucune mesure perdue.
+end note
+
+note bottom of Env
+  Le noyau ne charge un module que s'il est
+  activé pour l'organisation (RG7), par
+  IRegistreModules et FabriqueModule.
+end note
+@enduml

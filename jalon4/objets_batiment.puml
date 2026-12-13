@@ -1,0 +1,301 @@
+@startuml fig25_objets_batiment
+' =====================================================================
+' Mêmes classes du métamodèle, seules les données changent : c'est la
+' preuve de la généricité.
+' Figure 25 — Diagramme d'objets : configuration « Bâtiment domotique ».
+' Classes et attributs repris de jalon3/ (figures 14 à 18).
+' =====================================================================
+title Figure 25 — Diagramme d'objets : configuration « Bâtiment domotique »
+skinparam objectAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Organisation et modules activés" {
+' ---------- Administration ----------
+object "univ : Organisation" as org {
+  id = "ORG-UNIV"
+  nom = "Université"
+}
+object "actKnx : ActivationModule" as actKnx {
+  cleModule = "knx"
+  parametres = {passerelle: "KNX-IP-01"}
+  etat = ACTIVE
+}
+object "actTarifs : ActivationModule" as actTarifs {
+  cleModule = "tarifs"
+  parametres = {fournisseur: "STEG"}
+  etat = ACTIVE
+}
+object "actEmail : ActivationModule" as actEmail {
+  cleModule = "email"
+  parametres = {serveur: "smtp.univ.tn"}
+  etat = ACTIVE
+}
+}
+
+package "Modèle : types, unités et niveaux (données de configuration)" {
+' ---------- Metamodele (le « modèle » du bâtiment) ----------
+object "cfgBat : Configuration" as cfg {
+  id = "CFG-BAT"
+  version = 1
+  statut = ACTIVE
+  critereArbitrage = PLUS_RECENTE
+  dureeConservation = 5 ans
+}
+object "nBat : NiveauSite" as nBat {
+  nom = "Bâtiment"
+}
+object "nEtage : NiveauSite" as nEtage {
+  nom = "Étage"
+}
+object "nSalle : NiveauSite" as nSalle {
+  nom = "Salle"
+}
+object "degC : Unite" as uDeg {
+  symbole = "°C"
+  libelle = "degré Celsius"
+}
+object "kwh : Unite" as uKwh {
+  symbole = "kWh"
+  libelle = "kilowattheure"
+}
+object "tPres : TypeEquipement" as tPres {
+  nom = "Capteur de présence"
+  nature = CAPTEUR
+  cleProtocole = "knx"
+}
+object "gPres : DefinitionGrandeur" as gPres {
+  nom = "presence"
+  typeValeur = BOOLEEN
+}
+object "tTemp : TypeEquipement" as tTemp {
+  nom = "Sonde de température"
+  nature = CAPTEUR
+  cleProtocole = "knx"
+}
+object "gTemp : DefinitionGrandeur" as gTemp {
+  nom = "temperature"
+  typeValeur = NOMBRE
+  min = -20
+  max = 50
+}
+object "tCompteur : TypeEquipement" as tCompteur {
+  nom = "Compteur d'énergie"
+  nature = CAPTEUR
+  cleProtocole = "knx"
+}
+object "gConso : DefinitionGrandeur" as gConso {
+  nom = "consommation_horaire"
+  typeValeur = NOMBRE
+  min = 0
+  max = 1000
+}
+object "tThermo : TypeEquipement" as tThermo {
+  nom = "Thermostat"
+  nature = ACTIONNEUR
+  cleProtocole = "knx"
+}
+object "cConsigne : DefinitionCommande" as cConsigne {
+  nom = "RéglerConsigne"
+}
+object "pConsigne : DefinitionParametre" as pConsigne {
+  nom = "consigne"
+  typeValeur = NOMBRE
+  obligatoire = true
+  valeurParDefaut = 20
+}
+object "taCmd : TypeAction" as taCmd {
+  nom = "Commander un actionneur"
+  cleModule = "—"
+}
+}
+
+package "Instances : sites, équipements, mesures" {
+' ---------- Sites (instances) ----------
+object "batA : Site" as sBat {
+  id = "B-A"
+  nom = "Bâtiment A"
+}
+object "etage2 : Site" as sEtage {
+  id = "B-A.2"
+  nom = "Étage 2"
+}
+object "salle204 : Site" as sSalle {
+  id = "B-A.2.204"
+  nom = "Salle 204"
+}
+object "detecteur05 : Capteur" as cap {
+  id = "PR-05"
+  adresse = "knx:1.1.5"
+  statut = EN_LIGNE
+}
+object "sondeT07 : Capteur" as capT {
+  id = "TP-07"
+  adresse = "knx:1.1.7"
+  statut = EN_LIGNE
+}
+object "compteur01 : Capteur" as cpt {
+  id = "CE-01"
+  adresse = "knx:1.0.1"
+  statut = EN_LIGNE
+}
+object "thermostat102 : Actionneur" as act {
+  id = "TH-102"
+  adresse = "knx:1.1.102"
+  statut = EN_LIGNE
+}
+
+' ---------- Mesures (instance) ----------
+object "m1 : Mesure" as mes {
+  valeur = false
+  horodatage = 2026-12-14 10:05
+}
+}
+
+package "Modèle : variables, règle et seuil (données de configuration)" {
+' ---------- Contexte ----------
+object "moyenne : Moyenne" as fMoy
+object "derniere : Derniere" as fDer
+object "vPres : VariableMesure" as vPres {
+  nom = "presence_salle"
+  typeValeur = BOOLEEN
+  fenetre = 1 min
+}
+object "vTemp : VariableMesure" as vTemp {
+  nom = "temperature_salle"
+  typeValeur = NOMBRE
+  fenetre = 15 min
+}
+object "vConso : VariableMesure" as vConso {
+  nom = "consommation_batiment"
+  typeValeur = NOMBRE
+  fenetre = 1 h
+}
+object "vTarif : VariableExterne" as vExt {
+  nom = "tarif_electricite"
+  typeValeur = NOMBRE
+  cle = "tarif_courant"
+  validiteMax = 1 h
+}
+object "srcTarifs : SourceExterne" as src {
+  cleModule = "tarifs"
+  periodicite = 15 min
+}
+
+' ---------- Regles ----------
+object "r1 : Regle" as regle {
+  id = "R-1"
+  nom = "Salle vide : consigne réduite"
+  priorite = 1
+  active = true
+}
+object "journee : PlageHoraire" as plage {
+  jours = LUN–VEN
+  debut = 08:00
+  fin = 18:00
+}
+object "salleVide : ConditionSimple" as cS1 {
+  operateur = EGAL
+  seuil = false
+  dureeMaintien = 15 min
+}
+object "consigne16 : Action" as action {
+  parametres = {consigne: 16}
+}
+
+' ---------- Alertes ----------
+object "surconsommation : SeuilAlerte" as seuil {
+  operateur = SUP
+  valeur = 10
+  dureeMaintien = 0
+  destinataires = ["responsable énergie"]
+}
+object "emailGestionnaire : CanalNotification" as canal {
+  nom = "E-mail gestionnaire"
+  cleModule = "email"
+  parametres = {adresse: "energie@univ.tn"}
+}
+}
+
+' ================= Liens =================
+org --> cfg : configurationActive
+org *-- actKnx
+org *-- actTarifs
+org *-- actEmail
+org *-- sBat
+
+cfg *-- nBat
+cfg *-- nEtage
+cfg *-- nSalle
+cfg *-- uDeg
+cfg *-- uKwh
+cfg *-- tPres
+cfg *-- tTemp
+cfg *-- tCompteur
+cfg *-- tThermo
+cfg *-- taCmd
+nEtage --> nBat : parentsAutorises
+nSalle --> nEtage : parentsAutorises
+
+tPres *-- gPres : mesure
+tTemp *-- gTemp : mesure
+tCompteur *-- gConso : mesure
+tThermo *-- cConsigne : accepte
+cConsigne *-- pConsigne
+gTemp --> uDeg
+gConso --> uKwh
+pConsigne --> uDeg
+
+sBat --> nBat : niveau
+sEtage --> nEtage : niveau
+sSalle --> nSalle : niveau
+sBat o-- sEtage : enfants
+sEtage o-- sSalle : enfants
+sBat o-- cpt : enfants
+sSalle o-- cap : enfants
+sSalle o-- capT : enfants
+sSalle o-- act : enfants
+cap --> tPres : type
+capT --> tTemp : type
+cpt --> tCompteur : type
+act --> tThermo : type
+
+mes --> cap
+mes --> gPres
+
+vPres --> gPres
+vPres --> sSalle : périmètre
+vPres --> fDer : fonction
+vTemp --> gTemp
+vTemp --> sSalle : périmètre
+vTemp --> fMoy : fonction
+vConso --> gConso
+vConso --> sBat : périmètre
+vConso --> fDer : fonction
+vExt --> src
+src ..> actTarifs : cleModule
+
+regle --> sSalle : siteCible
+regle *-- plage
+regle *-- cS1
+cS1 --> vPres
+regle *-- action
+action --> taCmd
+action --> act : cible
+action --> cConsigne
+
+seuil --> vConso
+seuil --> canal
+canal ..> actEmail : cleModule
+
+note top of regle
+  « présence = faux pendant 15 min
+    → RéglerConsigne(16 °C) »,
+  du lundi au vendredi, de 8 h à 18 h
+end note
+
+note bottom of vExt
+  Variable disponible pour d'autres
+  règles (heures pleines / creuses) ;
+  la règle r1 ne l'utilise pas.
+end note
+@enduml

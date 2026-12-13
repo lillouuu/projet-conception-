@@ -1,0 +1,177 @@
+@startuml j3_classes_1_metamodele_sites
+title Figure 14 — Diagramme de classes de conception : Metamodele et Sites (Type Object, Composite)
+skinparam classAttributeIconSize 0
+hide empty members
+skinparam packageStyle rectangle
+
+package "Metamodele" {
+
+  interface IConfigurationReader {
+    + typeEquipement(nom : String) : TypeEquipement
+    + niveau(nom : String) : NiveauSite
+    + critereArbitrage() : CritereArbitrage
+  }
+
+  class Configuration {
+    - id : String
+    - version : int
+    - statut : StatutConfig
+    - critereArbitrage : CritereArbitrage
+    - dureeConservation : Duree
+    + valider() : List<ErreurConfig>
+    + activer()
+  }
+
+  class TypeEquipement {
+    - nom : String
+    - nature : Nature
+    - cleProtocole : String
+    + grandeurs() : List<DefinitionGrandeur>
+    + commandes() : List<DefinitionCommande>
+  }
+
+  class DefinitionGrandeur {
+    - nom : String
+    - typeValeur : TypeValeur
+    - min : Valeur
+    - max : Valeur
+    + accepte(valeur : Valeur) : boolean
+  }
+
+  class DefinitionCommande {
+    - nom : String
+    + parametres() : List<DefinitionParametre>
+    + verifier(valeurs : Map) : boolean
+  }
+
+  class DefinitionParametre {
+    - nom : String
+    - typeValeur : TypeValeur
+    - obligatoire : boolean
+    - valeurParDefaut : Valeur
+    + verifier(valeur : Valeur) : boolean
+  }
+
+  class Unite {
+    - symbole : String
+    - libelle : String
+  }
+
+  class NiveauSite {
+    - nom : String
+    + peutEtreSousParent(niveau : NiveauSite) : boolean
+  }
+
+  class TypeAction {
+    - nom : String
+    - cleModule : String
+  }
+
+  enum StatutConfig {
+    BROUILLON
+    ACTIVE
+    ARCHIVEE
+  }
+
+  enum Nature {
+    CAPTEUR
+    ACTIONNEUR
+  }
+
+  enum TypeValeur {
+    NOMBRE
+    BOOLEEN
+    TEXTE
+  }
+
+  enum CritereArbitrage {
+    PLUS_RECENTE
+    PLUS_RESTRICTIVE
+  }
+
+  Configuration ..|> IConfigurationReader
+  Configuration "1" *-- "*" TypeEquipement
+  Configuration "1" *-- "*" NiveauSite
+  Configuration "1" *-- "*" Unite
+  Configuration "1" *-- "*" TypeAction
+  TypeEquipement "1" *-- "*" DefinitionGrandeur : mesure
+  TypeEquipement "1" *-- "*" DefinitionCommande : accepte
+  DefinitionCommande "1" *-- "*" DefinitionParametre
+  DefinitionGrandeur "*" --> "1" Unite
+  DefinitionParametre "*" --> "0..1" Unite
+  NiveauSite "*" --> "*" NiveauSite : parentsAutorises
+}
+
+package "Sites" {
+
+  interface NoeudSite {
+    + nom() : String
+    + equipements() : List<Equipement>
+    + contient(noeud : NoeudSite) : boolean
+  }
+
+  class Site {
+    - id : String
+    - nom : String
+    + ajouterEnfant(noeud : NoeudSite)
+    + retirerEnfant(noeud : NoeudSite)
+    + enfants() : List<NoeudSite>
+    + descendants() : List<Site>
+    + ancetres() : List<Site>
+  }
+
+  abstract class Equipement {
+    - id : String
+    - adresse : String
+    - statut : StatutEquipement
+    + changerStatut(statut : StatutEquipement)
+  }
+
+  class Capteur {
+    + grandeurs() : List<DefinitionGrandeur>
+  }
+
+  class Actionneur {
+    + commandes() : List<DefinitionCommande>
+  }
+
+  enum StatutEquipement {
+    EN_LIGNE
+    HORS_LIGNE
+  }
+
+  Site ..|> NoeudSite
+  Equipement ..|> NoeudSite
+  Site "0..1" o-- "*" NoeudSite : enfants
+  Equipement <|-- Capteur
+  Equipement <|-- Actionneur
+}
+
+' Liens entre les deux sous-systèmes (Sites dépend de Metamodele)
+Site "*" --> "1" NiveauSite : niveau
+Equipement "*" --> "1" TypeEquipement : type
+Site ..> IConfigurationReader : lit
+
+note top of Configuration
+  <<Type Object>>
+  Un type d'équipement, une grandeur ou un
+  niveau de site est une DONNÉE, pas une classe.
+  Ajouter « sonde de CO2 » = ajouter un objet
+  TypeEquipement, sans modifier le noyau.
+end note
+
+note right of NoeudSite
+  <<Composite>>
+  Composant : NoeudSite
+  Composite : Site (contient des NoeudSite)
+  Feuille : Equipement
+  Une règle posée sur un site s'applique à tous
+  ses descendants, quelle que soit la profondeur.
+end note
+
+note bottom of Site
+  ajouterEnfant() vérifie, par IConfigurationReader,
+  que le niveau de l'enfant est autorisé sous
+  ce site (RG1, invariant I3).
+end note
+@enduml
